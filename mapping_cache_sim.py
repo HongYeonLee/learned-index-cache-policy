@@ -10,6 +10,7 @@
 import bisect
 import glob
 import heapq
+import itertools
 from collections import OrderedDict
 from parse_trace import parse_trace_multi
 from build_segments import to_pages, build_segments, GROUP_SIZE
@@ -116,6 +117,27 @@ def sim_hybrid_lru_lc(keys, seg_lengths, capacity, threshold, long_frac=0.5):
             if len(pool) >= cap:
                 pool.popitem(last=False)
             pool[k] = True
+    return hits
+
+
+def sim_hybrid_lru_window(keys, seg_lengths, capacity, window=16):
+    """LRU + LC 결합 (2번째 방식): 풀을 나누지 않고 LRU 순서 그대로 유지하되,
+    캐시가 꽉 차면 '가장 오래된 것들' 중에서 커버리지가 제일 작은 세그먼트를 제거.
+    window가 1이면 순수 LRU와 동일. window가 클수록 커버리지 영향이 커짐."""
+    cache = OrderedDict()
+    hits = 0
+    for k in keys:
+        if k is None:
+            continue
+        if k in cache:
+            hits += 1
+            cache.move_to_end(k)
+        else:
+            if len(cache) >= capacity:
+                candidates = list(itertools.islice(cache.items(), window))
+                victim = min(candidates, key=lambda kv: seg_lengths[kv[0]])[0]
+                del cache[victim]
+            cache[k] = True
     return hits
 
 
