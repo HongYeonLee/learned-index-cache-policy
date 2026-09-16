@@ -141,6 +141,82 @@ def sim_hybrid_lru_window(keys, seg_lengths, capacity, window=16):
     return hits
 
 
+def sim_weighted_window(keys, seg_lengths, capacity, window, w_len, w_cold):
+    """window 방식의 일반화: n개(oldest) 후보 안에서 '길이 점수'와 'coldness 점수'를
+    가중합해서 victim을 고른다.
+    - coldness 점수: 후보 중 몇 번째로 오래됐는지 (가장 오래된 것=1.0, 가장 덜 오래된 것=0.0)
+    - 길이 점수: 후보 중 얼마나 짧은지 (가장 짧은 것=1.0, 가장 긴 것=0.0)
+    eviction_score = w_len*길이점수 + w_cold*coldness점수 가 제일 높은 걸 제거.
+    w_len=0, w_cold=1 -> 사실상 순수 LRU (제일 오래된 것 = coldness점수 1.0으로 항상 최댓값)
+    w_len=1, w_cold=0 -> sim_hybrid_lru_window와 동일(길이만 봄)"""
+    cache = OrderedDict()
+    hits = 0
+    for k in keys:
+        if k is None:
+            continue
+        if k in cache:
+            hits += 1
+            cache.move_to_end(k)
+        else:
+            if len(cache) >= capacity:
+                candidates = list(itertools.islice(cache.items(), window))
+                n = len(candidates)
+                if n == 1:
+                    victim = candidates[0][0]
+                else:
+                    lengths = [seg_lengths[ck] for ck, _ in candidates]
+                    min_len, max_len = min(lengths), max(lengths)
+                    len_range = max_len - min_len
+                    best_score, victim = None, None
+                    for idx, (ck, _) in enumerate(candidates):
+                        coldness = (n - 1 - idx) / (n - 1)  # idx=0(가장 오래됨) -> 1.0
+                        shortness = 0.0 if len_range == 0 else (max_len - lengths[idx]) / len_range
+                        score = w_len * shortness + w_cold * coldness
+                        if best_score is None or score > best_score:
+                            best_score, victim = score, ck
+                del cache[victim]
+            cache[k] = True
+    return hits
+
+
+def sim_greedy_dual_size(keys, seg_lengths, capacity, weight_fn=None):
+    """GreedyDual-Size 스타일 결합 정책.
+    H(x) = L + weight(length(x)) 를 우선순위로 쓰고, 제거할 때 H가 최소인 걸 내리면서
+    L을 그 값으로 끌어올림 (aging). weight_fn=None이면 weight=length (커버리지 비례 보너스).
+    weight_fn이 상수(예: lambda l: 1)면 순수 LRU와 동일해짐 (검증용).
+    -> 크더라도 충분히 오래 안 쓰이면(L이 그만큼 올라오면) 결국 eviction 대상이 됨."""
+    if weight_fn is None:
+        weight_fn = lambda length: length
+    state = {}  # key -> (H값, seq) - seq는 H값이 동점일 때 진짜 접근 순서로 타이브레이킹하기 위함
+    heap = []
+    L = 0
+    seq = 0
+    hits = 0
+    for k in keys:
+        if k is None:
+            continue
+        w = weight_fn(seg_lengths[k] + 1)
+        if k in state:
+            hits += 1
+            h = L + w
+            seq += 1
+            state[k] = (h, seq)
+            heapq.heappush(heap, (h, seq, k))
+        else:
+            if len(state) >= capacity:
+                while heap:
+                    h, s, victim = heapq.heappop(heap)
+                    if state.get(victim) == (h, s):
+                        L = h
+                        del state[victim]
+                        break
+            h = L + w
+            seq += 1
+            state[k] = (h, seq)
+            heapq.heappush(heap, (h, seq, k))
+    return hits
+
+
 if __name__ == "__main__":
     import sys
     pattern = sys.argv[1] if len(sys.argv) > 1 else "homes-sample.blkparse"
