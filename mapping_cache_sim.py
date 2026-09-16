@@ -168,9 +168,9 @@ if __name__ == "__main__":
 
     print(f"유니크 페이지 수: {unique_pages}")
     print(f"유니크 세그먼트 수: {unique_segments}  (세그먼트당 평균 {avg_len:.2f} 페이지 커버, 압축률 {unique_pages/unique_segments:.2f}x)")
-    print(f"Long/Short 풀 경계(threshold) = 평균 커버리지 {avg_len:.2f}")
     print()
-    header = f"{'capacity':>10} | {'1.NoLI-LRU':>10} | {'2.LI-LRU':>10} | {'3.LI-LC':>10} | {'4.LI-LRU+LC':>12}"
+    header = (f"{'capacity':>10} | {'1.NoLI-LRU':>10} | {'2.LI-LRU':>10} | {'3.LI-LC':>10} "
+              f"| {'4.LRU+LC(pool)':>15} | {'5.LRU+LC(window)':>17}")
     print(header)
 
     for frac in [0.001, 0.01, 0.05]:
@@ -178,5 +178,7 @@ if __name__ == "__main__":
         no_li_lru = sim_lru(all_page_ids, capacity) / total
         li_lru = sim_lru(seg_keys, capacity) / total
         li_cov = sim_coverage_evict(seg_keys, seg_lengths, capacity) / total
-        li_hybrid = sim_hybrid_lru_lc(seg_keys, seg_lengths, capacity, avg_len) / total
-        print(f"{capacity:10d} | {no_li_lru:10.4f} | {li_lru:10.4f} | {li_cov:10.4f} | {li_hybrid:12.4f}")
+        li_pool = sim_hybrid_lru_lc(seg_keys, seg_lengths, capacity, avg_len, long_frac=0.1) / total
+        li_window = sim_hybrid_lru_window(seg_keys, seg_lengths, capacity, window=16) / total
+        print(f"{capacity:10d} | {no_li_lru:10.4f} | {li_lru:10.4f} | {li_cov:10.4f} "
+              f"| {li_pool:15.4f} | {li_window:17.4f}")
