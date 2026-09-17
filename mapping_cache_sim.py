@@ -47,6 +47,59 @@ def sim_lru(keys, capacity):
     return hits
 
 
+def sim_lru_read_recency(keys_rw, capacity):
+    """LRU를 'read로 접근했을 때만' 최신으로 갱신하는 버전 (교수님 질문 반영).
+    write는 여전히 주소 변환(hit/miss)에는 참여하지만, write로 hit해도
+    move_to_end를 안 함 -> 자주 write되기만 하는 세그먼트는 recency가
+    안 올라가서 eviction 대상이 될 수 있음."""
+    cache = OrderedDict()
+    hits = 0
+    for k, rw in keys_rw:
+        if k is None:
+            continue
+        if k in cache:
+            hits += 1
+            if rw == "R":
+                cache.move_to_end(k)
+        else:
+            if len(cache) >= capacity:
+                cache.popitem(last=False)
+            cache[k] = True
+    return hits
+
+
+def sim_lru_split_metrics(keys_rw, capacity, update_on_write=True):
+    """R/W를 구분해서 hit을 따로 집계 (교수님 질문 2: write hit도 hit ratio에
+    들어가고 있었는데, 이게 맞는지 확인하기 위함).
+    write는 out-of-place write라 기존 매핑을 '찾아쓰는' 게 아니라 새로 만드는
+    이벤트이므로, 의미 있는 hit ratio는 read에 대해서만 재야 한다는 지적 반영.
+    update_on_write: write hit이 recency(move_to_end)를 갱신하는지 여부.
+    반환: (read_hits, read_total, write_hits, write_total)"""
+    cache = OrderedDict()
+    read_hits = read_total = write_hits = write_total = 0
+    for k, rw in keys_rw:
+        if k is None:
+            continue
+        is_read = (rw == "R")
+        if is_read:
+            read_total += 1
+        else:
+            write_total += 1
+        if k in cache:
+            if is_read:
+                read_hits += 1
+                cache.move_to_end(k)
+            else:
+                write_hits += 1
+                if update_on_write:
+                    cache.move_to_end(k)
+        else:
+            if len(cache) >= capacity:
+                cache.popitem(last=False)
+            cache[k] = True
+    return read_hits, read_total, write_hits, write_total
+
+
 def sim_lfu(keys, capacity):
     # min(cache, key=cache.get)로 매번 전체를 훑으면 O(entries)라 대용량에서 감당 불가.
     # 대신 (frequency, key) 힙 + lazy deletion으로 O(log n) eviction.
@@ -93,6 +146,36 @@ def sim_coverage_evict(keys, seg_lengths, capacity):
             cache.add(k)
             heapq.heappush(heap, (seg_lengths[k], k))
     return hits
+
+
+def sim_coverage_evict_split_metrics(keys_rw, seg_lengths, capacity):
+    """sim_coverage_evict(LC)의 read/write 분리 버전 -> read hit ratio 계산용."""
+    cache = set()
+    heap = []
+    read_hits = read_total = write_hits = write_total = 0
+    for k, rw in keys_rw:
+        if k is None:
+            continue
+        is_read = (rw == "R")
+        if is_read:
+            read_total += 1
+        else:
+            write_total += 1
+        if k in cache:
+            if is_read:
+                read_hits += 1
+            else:
+                write_hits += 1
+        else:
+            if len(cache) >= capacity:
+                while heap:
+                    length, victim = heapq.heappop(heap)
+                    if victim in cache:
+                        cache.discard(victim)
+                        break
+            cache.add(k)
+            heapq.heappush(heap, (seg_lengths[k], k))
+    return read_hits, read_total, write_hits, write_total
 
 
 def sim_hybrid_lru_lc(keys, seg_lengths, capacity, threshold, long_frac=0.5):

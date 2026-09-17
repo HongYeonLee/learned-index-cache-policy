@@ -1,0 +1,64 @@
+교수님 피드백 반영: hit ratio 계산 방식 재검증
+(write hit도 hit ratio에 섞여 들어가고 있던 문제 수정)
+
+===== 배경 =====
+기존 코드는 read든 write든 접근이 오면 "그 세그먼트가 캐시에 있으면 hit"으로
+똑같이 카운트해서 hit ratio를 계산하고 있었음. 교수님 지적:
+- write는 out-of-place write라 기존 매핑을 "찾아쓰는" 게 아니라 새로 만드는(또는
+  무효화하는) 이벤트라서, write가 캐시에 있는 세그먼트와 겹친다고 "hit"으로
+  세는 건 의미가 이상함
+- 진짜 의미 있는 hit ratio는 read에 대해서만 재야 함 (read일 때 매핑이 캐시에
+  있어야 진짜로 flash 추가 접근을 아낀 것)
+
+===== 실험 1: read-only recency (write가 LRU 순서를 안 갱신하면?) =====
+전체 이벤트: 17,836,701 (R=726,464, W=17,110,237, R비율=4.1%)
+
+capacity(%) | 기존LRU(R+W 둘다 recency갱신) | read전용 recency LRU | 차이
+      0.1%  |            0.7268             |        0.6976         | -0.0292
+      1.0%  |            0.7882             |        0.7787         | -0.0096
+      5.0%  |            0.8523             |        0.8427         | -0.0096
+-> read만 recency를 갱신하면 오히려 더 나쁨 (트레이스가 96% write라서, write를
+   무시하면 실제로 자주 쓰이는 hot 세그먼트를 못 알아봄)
+
+===== 실험 2: read-only hit ratio (진짜 의미있는 지표로 재계산) =====
+capacity(%) | 기존(R+W 섞은) hit ratio | 진짜 read hit ratio(write도 recency갱신) | read hit ratio(write는 recency 안갱신)
+      0.1%  |         0.7268           |              0.3256                      |            0.3255
+      1.0%  |         0.7882           |              0.3403                      |            0.3396
+      5.0%  |         0.8523           |              0.4157                      |            0.4093
+write hit 비율: write_hits/write_total = 15,147,491/16,987,416 = 0.8917 (89%)
+
+해석: write hit 비율이 89%로 매우 높은데, 트레이스의 96%가 write라서 이게
+전체 hit ratio 계산을 지배함. 실제 read hit ratio(0.33~0.42)는 기존에
+보고했던 값(0.73~0.85)보다 훨씬 낮음 - 기존 지표는 사실상 write hit ratio를
+측정하고 있었던 셈. recency 갱신 방식(read전용 vs R+W둘다)은 read hit ratio에
+거의 영향 없음(소수점4째자리) - 문제의 핵심은 recency 갱신 방식이 아니라
+애초에 "무엇을 hit으로 셀 것인가"였음.
+
+===== 실험 3: 핵심 비교(No Learned Index vs Learned Index) read hit ratio로 재검증 =====
+read 이벤트 수: 726,464
+
+capacity(%) | 1.NoLI read hit ratio | 2.LI read hit ratio | 차이
+      0.1%  |         0.0019         |        0.3256        | +0.3238
+      1.0%  |         0.0028         |        0.3403        | +0.3375
+      5.0%  |         0.0103         |        0.4157        | +0.4054
+
+해석: 기존 지표(R+W 섞음)로는 0.44->0.73 정도 차이였는데, 진짜 지표(read
+only)로는 0.002->0.33 수준으로 훨씬 더 극적인 차이. 페이지 단위 캐시는
+write 트래픽에 밀려서 read에 사실상 전혀 도움이 안 되는 반면(hit ratio
+거의 0), learned index는 세그먼트 하나가 평균 22페이지를 커버하는 압축
+덕분에 write 트래픽에 휩쓸려도 여전히 의미 있는 read 성능(33~42%)을 유지함.
+-> 핵심 결론(learned index가 이득이다)은 read-only 지표에서 오히려 더
+   강력하게 재확인됨.
+
+===== 실험 4: LRU vs LC(Least Coverage) read hit ratio로 재검증 =====
+read 이벤트 수: 726,464
+
+capacity(%) | LI-LRU read hit ratio | LI-LC read hit ratio | 차이
+      0.1%  |        0.3256          |       0.2264          | -0.0993
+      1.0%  |        0.3403          |       0.2447          | -0.0956
+      5.0%  |        0.4157          |       0.3133          | -0.1023
+
+해석: read-only 지표로 다시 재도 LC(짧은 것부터 제거)는 전 구간에서 LRU보다
+확실히 나쁨(-0.10 안팎, 기존 R+W 섞인 지표에서의 격차보다 상대적으로 더 큼).
+즉 "길이만 보고 제거하면 손해"라는 기존 결론은 hit ratio 계산 버그와
+무관하게 유지됨 - 착시가 아니었음이 재확인됨.
