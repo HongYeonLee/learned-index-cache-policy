@@ -224,6 +224,33 @@ def sim_hybrid_lru_window(keys, seg_lengths, capacity, window=16):
     return hits
 
 
+def sim_hybrid_lru_window_split_metrics(keys_rw, seg_lengths, capacity, window=16):
+    """sim_hybrid_lru_window의 read/write 분리 버전 -> read hit ratio 계산용."""
+    cache = OrderedDict()
+    read_hits = read_total = write_hits = write_total = 0
+    for k, rw in keys_rw:
+        if k is None:
+            continue
+        is_read = (rw == "R")
+        if is_read:
+            read_total += 1
+        else:
+            write_total += 1
+        if k in cache:
+            if is_read:
+                read_hits += 1
+            else:
+                write_hits += 1
+            cache.move_to_end(k)
+        else:
+            if len(cache) >= capacity:
+                candidates = list(itertools.islice(cache.items(), window))
+                victim = min(candidates, key=lambda kv: seg_lengths[kv[0]])[0]
+                del cache[victim]
+            cache[k] = True
+    return read_hits, read_total, write_hits, write_total
+
+
 def sim_weighted_window(keys, seg_lengths, capacity, window, w_len, w_cold):
     """window 방식의 일반화: n개(oldest) 후보 안에서 '길이 점수'와 'coldness 점수'를
     가중합해서 victim을 고른다.
