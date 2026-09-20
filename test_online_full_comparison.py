@@ -19,7 +19,7 @@ print(f"유니크 페이지: {unique_pages}")
 print()
 print(f"{'capacity(%)':>12} | {'1.NoLI-LRU':>10} | {'2.LI-LRU':>10}")
 
-for frac in [0.001, 0.01, 0.05, 0.10]:
+for frac in [0.001, 0.005, 0.01, 0.03]:
     capacity = max(int(unique_pages * frac), 1)
     rh1, rt1 = build_and_run_page_level(events, capacity)
     ratio1 = rh1 / rt1 if rt1 else float("nan")

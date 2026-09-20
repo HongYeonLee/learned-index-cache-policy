@@ -1,0 +1,38 @@
+Belady's MIN(Oracle) 정책 구현 및 LRU와 비교
+(교수님 제안: 트레이스 전체를 미리 알고 있으므로, 주어진 capacity에서
+달성 가능한 read hit ratio의 이론적 최댓값을 계산해서 LRU와 비교)
+
+참고 논문: L.A. Belady, "A study of replacement algorithms for a
+virtual-storage computer", IBM Systems Journal, 1966 (논문/belady.pdf)
+- MIN 알고리즘: 캐시가 꽉 차면, 캐시 중 "다음 번 참조 시점이 제일 먼(또는
+  다시는 참조 안 되는)" 블록을 제거. 증명된 최적(optimal) 오프라인 정책.
+
+===== 구현 (online_sim.py: build_and_run_oracle) =====
+2-pass 방식:
+1차 패스: 캐시 없이 시간순으로 세그먼트만 만들면서, 각 read가 어떤 세그먼트
+          id를 찾는지 기록 (세그먼트별 미래 read 위치 리스트)
+2차 패스: 실제 캐시 시뮬레이션. 제거 시 "다음 read 위치가 제일 먼(무한대
+          포함)" 세그먼트를 힙 기반으로 O(log n)에 선택 (LFU/GD-Size와
+          동일한 lazy-deletion 힙 기법)
+
+검증: 모든 capacity에서 Oracle >= LRU 확인됨 (이론과 일치, 구현 정상 확인)
+
+===== 결과 (전체 homes 트레이스, read hit ratio) =====
+capacity(%) | LRU    | Oracle | LRU/Oracle
+      0.1%  | 0.0415 | 0.0601 |    69%
+      1.0%  | 0.0506 | 0.0964 |    52%   <- 개선 여지 최대
+      5.0%  | 0.0937 | 0.0964 |    97%
+     10.0%  | 0.0964 | 0.0964 |   100%
+
+해석:
+- Oracle은 capacity 1%부터 이미 0.0964로 천장을 찍고 더 늘려도 안 오름
+  -> 이 트레이스에서 어떤 정책을 쓰든 넘을 수 없는 이론적 한계치로 추정
+- DRAM이 작을수록(0.1~1%) LRU와 Oracle 격차가 큼 (특히 1%에서 52%밖에 못 씀)
+- capacity가 커지면(5%, 10%) LRU가 이미 Oracle에 근접 (97~100%)
+- 즉 연구 목표(작은 DRAM에서 LRU보다 나은 정책 찾기)가 정확히 이 구간
+  (0.1~1%)에서 유의미하다는 걸 정량적으로 확인함
+
+===== 향후 비교 기준 변경 =====
+교수님/연구 목표에 맞춰, 앞으로 capacity 비교는 다음 4개로 통일:
+0.1%, 0.5%, 1.0%, 3.0%
+(기존 5%, 10%는 LRU가 이미 Oracle에 근접해서 비교 의미가 적음 - 제외)

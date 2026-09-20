@@ -16,7 +16,7 @@ print(f"전체 이벤트: {len(events)} (파싱 {time.time()-t0:.1f}초)")
 unique_pages = len(set(lba // PAGE_SECTORS for (ts, lba, size, rw) in events))
 print(f"유니크 페이지: {unique_pages}")
 
-fracs = [0.001, 0.01, 0.05, 0.10]
+fracs = [0.001, 0.005, 0.01, 0.03]
 capacities = [max(int(unique_pages * f), 1) for f in fracs]
 windows = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512]
 

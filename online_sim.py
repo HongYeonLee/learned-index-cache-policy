@@ -14,6 +14,8 @@
 
 from sortedcontainers import SortedList
 from collections import OrderedDict
+import bisect
+import heapq
 
 PAGE_SECTORS = 8
 GROUP_SIZE = 256
@@ -269,4 +271,134 @@ def build_and_run_page_level(events, capacity):
                     cache.popitem(last=False)
                 cache[page] = True
 
+    return read_hits, read_total
+
+
+def build_and_run_oracle(events, capacity, group_size=GROUP_SIZE):
+    """Belady's MIN(Oracle) 정책. 트레이스 전체를 미리 알고 있다는 전제 하에,
+    주어진 capacity에서 달성 가능한 read hit ratio의 이론적 최댓값을 계산.
+
+    1차 패스: 캐시 없이 시간순으로 세그먼트만 만들면서, 각 read가 어떤 세그먼트
+              id를 찾는지 이벤트 인덱스와 함께 기록 (세그먼트별 '미래에 읽히는 시점' 표)
+    2차 패스: 진짜 캐시 시뮬레이션. 제거할 때 '다음 번 읽히는 시점이 제일 먼(또는
+              다시는 안 읽히는) 세그먼트'를 내림 (힙 기반, lazy deletion)
+
+    두 패스가 완전히 동일한 순서로 live.insert()를 호출하므로, 세그먼트 id
+    시퀀스가 두 패스에서 정확히 일치함 (1차에서 만든 표를 2차에서 그대로 사용 가능)."""
+
+    # ---------- 1차 패스: 세그먼트별 미래 read 위치 표 만들기 ----------
+    live1 = LiveSegmentIndex()
+    write_buffer1 = []
+    read_positions_by_segid = {}  # seg_id -> [event_idx, ...] (오름차순)
+
+    def flush_buffer1():
+        if not write_buffer1:
+            return
+        chunk = sorted(set(write_buffer1))
+        write_buffer1.clear()
+        seg_start = chunk[0]
+        seg_len = 0
+        for prev, cur in zip(chunk, chunk[1:]):
+            if cur == prev + 1:
+                seg_len += 1
+            else:
+                live1.insert(seg_start, seg_len)
+                seg_start = cur
+                seg_len = 0
+        live1.insert(seg_start, seg_len)
+
+    for idx, (ts, lba, size, rw) in enumerate(events):
+        page = lba // PAGE_SECTORS
+        if rw == "W":
+            write_buffer1.append(page)
+            if len(write_buffer1) >= group_size:
+                flush_buffer1()
+        else:
+            seg_id = live1.find(page)
+            if seg_id is not None:
+                read_positions_by_segid.setdefault(seg_id, []).append(idx)
+    flush_buffer1()
+
+    # ---------- 2차 패스: Oracle 캐시 시뮬레이션 ----------
+    live2 = LiveSegmentIndex()
+    write_buffer2 = []
+    cache = set()
+    heap = []  # (-next_read_idx, seg_id) 최대힙(음수 트릭)
+    current_priority = {}  # seg_id -> 현재 유효한 next_read_idx (lazy deletion 판별용)
+
+    read_hits = 0
+    read_total = 0
+
+    def next_read_index(seg_id, after_idx):
+        lst = read_positions_by_segid.get(seg_id)
+        if not lst:
+            return float("inf")
+        i = bisect.bisect_right(lst, after_idx)
+        if i >= len(lst):
+            return float("inf")
+        return lst[i]
+
+    def touch(seg_id, idx):
+        pri = next_read_index(seg_id, idx)
+        current_priority[seg_id] = pri
+        heapq.heappush(heap, (-pri, seg_id))
+
+    def evict_if_needed():
+        if len(cache) >= capacity:
+            while heap:
+                neg_pri, sid = heapq.heappop(heap)
+                if sid in cache and current_priority.get(sid) == -neg_pri:
+                    cache.discard(sid)
+                    current_priority.pop(sid, None)
+                    break
+
+    def cache_touch_insert(seg_id, idx):
+        if seg_id in cache:
+            touch(seg_id, idx)
+        else:
+            evict_if_needed()
+            cache.add(seg_id)
+            touch(seg_id, idx)
+
+    def _register(start, length, idx):
+        seg_id, removed_ids, trimmed = live2.insert(start, length)
+        for rid in removed_ids:
+            cache.discard(rid)
+            current_priority.pop(rid, None)
+        cache_touch_insert(seg_id, idx)
+
+    def flush_buffer2(idx):
+        if not write_buffer2:
+            return
+        chunk = sorted(set(write_buffer2))
+        write_buffer2.clear()
+        seg_start = chunk[0]
+        seg_len = 0
+        for prev, cur in zip(chunk, chunk[1:]):
+            if cur == prev + 1:
+                seg_len += 1
+            else:
+                _register(seg_start, seg_len, idx)
+                seg_start = cur
+                seg_len = 0
+        _register(seg_start, seg_len, idx)
+
+    for idx, (ts, lba, size, rw) in enumerate(events):
+        page = lba // PAGE_SECTORS
+        if rw == "W":
+            write_buffer2.append(page)
+            if len(write_buffer2) >= group_size:
+                flush_buffer2(idx)
+        else:
+            seg_id = live2.find(page)
+            read_total += 1
+            if seg_id is not None and seg_id in cache:
+                read_hits += 1
+                touch(seg_id, idx)
+            elif seg_id is not None:
+                evict_if_needed()
+                cache.add(seg_id)
+                touch(seg_id, idx)
+
+    flush_buffer2(len(events))
     return read_hits, read_total
