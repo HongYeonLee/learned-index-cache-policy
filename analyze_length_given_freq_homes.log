@@ -1,0 +1,44 @@
+전체 이벤트: 17836701 (파싱 20.4초)
+유니크 페이지: 1684407
+윈도우 크기(WINDOW): 이벤트 50000개 (최근/향후 각각)
+
+===== capacity 0.10% (c=1684) =====
+  evictions=1078589, samples=500, rows=100000  (229s)
+  [전체, 조건 없음] recent_freq~future_freq =  0.136  (교수님 가정: '최근 빈도가 미래 빈도로 이어지는가' 검증)
+  [전체, 조건 없음] length~future_freq       =  0.006  (length의 조건부 없는 원래 신호)
+  [recent_freq로 묶은 뒤, 그룹 내부에서 length~future_freq]
+    recent_freq=  0 (n= 97481): length~future_freq =  0.004
+    recent_freq=  1 (n=  1937): length~future_freq =  0.059
+    recent_freq=  2 (n=   282): length~future_freq =  0.065
+    recent_freq= 3+ (n=   300): length~future_freq = -0.170
+
+===== capacity 0.50% (c=8422) =====
+  evictions=673214, samples=500, rows=100000  (680s)
+  [전체, 조건 없음] recent_freq~future_freq =  0.096  (교수님 가정: '최근 빈도가 미래 빈도로 이어지는가' 검증)
+  [전체, 조건 없음] length~future_freq       =  0.004  (length의 조건부 없는 원래 신호)
+  [recent_freq로 묶은 뒤, 그룹 내부에서 length~future_freq]
+    recent_freq=  0 (n= 98708): length~future_freq =  0.004
+    recent_freq=  1 (n=  1068): length~future_freq =  0.056
+    recent_freq=  2 (n=   121): 표본 부족, 생략
+    recent_freq= 3+ (n=   103): 표본 부족, 생략
+
+===== capacity 1.00% (c=16844) =====
+  evictions=530576, samples=500, rows=100000  (1007s)
+  [전체, 조건 없음] recent_freq~future_freq =  0.028  (교수님 가정: '최근 빈도가 미래 빈도로 이어지는가' 검증)
+  [전체, 조건 없음] length~future_freq       =  0.003  (length의 조건부 없는 원래 신호)
+  [recent_freq로 묶은 뒤, 그룹 내부에서 length~future_freq]
+    recent_freq=  0 (n= 99373): length~future_freq =  0.004
+    recent_freq=  1 (n=   529): length~future_freq =  0.028
+    recent_freq=  2 (n=    45): 표본 부족, 생략
+    recent_freq= 3+ (n=    53): 표본 부족, 생략
+
+===== capacity 3.00% (c=50532) =====
+  evictions=160829, samples=500, rows=100000  (779s)
+  [전체, 조건 없음] recent_freq~future_freq =  0.015  (교수님 가정: '최근 빈도가 미래 빈도로 이어지는가' 검증)
+  [전체, 조건 없음] length~future_freq       =  0.002  (length의 조건부 없는 원래 신호)
+  [recent_freq로 묶은 뒤, 그룹 내부에서 length~future_freq]
+    recent_freq=  0 (n= 99817): length~future_freq =  0.002
+    recent_freq=  1 (n=   154): 표본 부족, 생략
+    recent_freq=  2 (n=    18): 표본 부족, 생략
+    recent_freq= 3+ (n=    11): 표본 부족, 생략
+
