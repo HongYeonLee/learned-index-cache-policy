@@ -442,6 +442,106 @@ def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=5
     return read_hits, read_total
 
 
+def build_and_run_slru(events, capacity, group_size=GROUP_SIZE, protected_frac=0.5):
+    """SLRU(Segmented LRU) - LRU와 LFU를 결합한 대표적인 하이브리드 정책.
+
+    캐시를 probationary(수습)와 protected(검증됨) 두 영역으로 나눔:
+    - 세그먼트가 처음 캐시에 올라가면 probationary에 들어감 (내부는 LRU)
+    - probationary에 있는 상태에서 다시 hit되면(=2번째 이상 접근, 즉 frequency
+      신호) protected로 승격
+    - protected도 내부적으로 LRU로 관리되며, protected가 꽉 차면 그 안의
+      가장 오래된 항목을 probationary의 MRU 위치로 강등(즉시 삭제하지 않음)
+    - 전체 캐시가 꽉 찼을 때 실제 eviction은 probationary의 LRU 끝에서만
+      발생 (probationary가 비어있으면 protected에서 대신 제거)
+
+    즉 "최소 2번 이상 접근된 세그먼트"를 protected 영역으로 보호(LFU적 요소)
+    하면서도, 각 영역 내부는 recency(LRU) 순서를 그대로 활용하는 절충안."""
+    live = LiveSegmentIndex()
+    write_buffer = []
+
+    protected = OrderedDict()
+    probationary = OrderedDict()
+    cap_protected = max(int(capacity * protected_frac), 1)
+
+    read_hits = 0
+    read_total = 0
+
+    def total_size():
+        return len(protected) + len(probationary)
+
+    def evict_if_needed():
+        if total_size() >= capacity:
+            if probationary:
+                probationary.popitem(last=False)
+            elif protected:
+                protected.popitem(last=False)
+
+    def demote_if_needed():
+        if len(protected) > cap_protected:
+            sid, _ = protected.popitem(last=False)
+            probationary[sid] = True
+            probationary.move_to_end(sid)
+
+    def promote(seg_id):
+        del probationary[seg_id]
+        protected[seg_id] = True
+        protected.move_to_end(seg_id)
+        demote_if_needed()
+
+    def insert_new(seg_id):
+        evict_if_needed()
+        probationary[seg_id] = True
+
+    def touch(seg_id):
+        if seg_id in protected:
+            protected.move_to_end(seg_id)
+        elif seg_id in probationary:
+            promote(seg_id)
+        else:
+            insert_new(seg_id)
+
+    def _register(start, length):
+        seg_id, removed_ids, trimmed = live.insert(start, length)
+        for rid in removed_ids:
+            protected.pop(rid, None)
+            probationary.pop(rid, None)
+        insert_new(seg_id)
+
+    def flush_buffer():
+        if not write_buffer:
+            return
+        chunk = sorted(set(write_buffer))
+        write_buffer.clear()
+        seg_start = chunk[0]
+        seg_len = 0
+        for prev, cur in zip(chunk, chunk[1:]):
+            if cur == prev + 1:
+                seg_len += 1
+            else:
+                _register(seg_start, seg_len)
+                seg_start = cur
+                seg_len = 0
+        _register(seg_start, seg_len)
+
+    for ts, lba, size, rw in events:
+        page = lba // PAGE_SECTORS
+        if rw == "W":
+            write_buffer.append(page)
+            if len(write_buffer) >= group_size:
+                flush_buffer()
+        else:  # R
+            seg_id = live.find(page)
+            read_total += 1
+            if seg_id is None:
+                continue
+            if seg_id in protected or seg_id in probationary:
+                read_hits += 1
+            touch(seg_id)
+
+    flush_buffer()
+    return read_hits, read_total
+
+
 def build_and_run_freq_stability(events, capacity, group_size=GROUP_SIZE):
     """Freq + '안정성(stability)' 결합형 (신규 제안). 세그먼트가 커버하는 LPN
     범위가 역사적으로 얼마나 자주 재작성됐는지(volatility)를 반영한 정책.
