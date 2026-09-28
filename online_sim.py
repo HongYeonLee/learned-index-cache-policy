@@ -13,7 +13,7 @@
 #  - hit ratio는 read 이벤트에 대해서만 집계 (write를 hit으로 세는 문제 회피)
 
 from sortedcontainers import SortedList
-from collections import OrderedDict
+from collections import OrderedDict, deque
 import bisect
 import heapq
 
@@ -328,6 +328,117 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
                 touch(seg_id)
 
     flush_buffer()
+    return read_hits, read_total
+
+
+def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=50000):
+    """윈도우 기반 LFU(+aging). build_and_run_lfu의 freq는 "세그먼트가 태어난
+    이후 누적된 전체 접근 횟수"인데, 교수님 피드백("LFU가 잘 맞으려면 최근
+    빈도가 미래 빈도로도 이어져야 함")을 반영해서, freq를 "최근 window개
+    이벤트 안에서의 접근 횟수"로 바꿔봄 - 오래된 인기는 잊어버리는 방식.
+
+    H(x) = L + windowed_freq(x)
+    windowed_freq(x, idx) = 최근 window개 이벤트 안에서 x가 read로 맞은 횟수
+    (segment별로 최근 접근 인덱스를 deque에 쌓아두고, window 밖으로 나간
+    옛 기록은 조회할 때마다 lazy하게 앞에서 잘라냄)
+
+    분석(analyze_length_given_freq.py) 결과 recent_freq~future_freq 상관이
+    capacity가 커질수록 빠르게 약해졌던 것(0.136->0.015)으로 보아, 이 방식이
+    항상 lifetime freq보다 낫다는 보장은 없음 - 실측 비교가 목적."""
+    live = LiveSegmentIndex()
+    write_buffer = []
+
+    cache = set()
+    read_history = {}  # seg_id -> deque of 최근 접근 event idx (오름차순)
+    current_priority = {}
+    heap = []
+    L = 0
+    seq = 0
+
+    read_hits = 0
+    read_total = 0
+
+    def windowed_freq(seg_id, idx):
+        dq = read_history.get(seg_id)
+        if not dq:
+            return 0
+        while dq and dq[0] <= idx - window:
+            dq.popleft()
+        return len(dq)
+
+    def evict_if_needed():
+        nonlocal L
+        if len(cache) >= capacity:
+            while heap:
+                h, s, sid = heapq.heappop(heap)
+                if sid in cache and current_priority.get(sid) == h:
+                    L = h
+                    cache.discard(sid)
+                    current_priority.pop(sid, None)
+                    break
+
+    def touch(seg_id, idx):
+        nonlocal seq
+        freq = windowed_freq(seg_id, idx)
+        h = L + freq
+        seq += 1
+        current_priority[seg_id] = h
+        heapq.heappush(heap, (h, seq, seg_id))
+
+    def cache_touch_insert(seg_id, idx):
+        if seg_id in cache:
+            touch(seg_id, idx)
+        else:
+            evict_if_needed()
+            cache.add(seg_id)
+            touch(seg_id, idx)
+
+    def _register(start, length, idx):
+        seg_id, removed_ids, trimmed = live.insert(start, length)
+        for rid in removed_ids:
+            cache.discard(rid)
+            current_priority.pop(rid, None)
+            read_history.pop(rid, None)
+        read_history.setdefault(seg_id, deque()).append(idx)  # write로 생성됨 = 첫 접근
+        cache_touch_insert(seg_id, idx)
+
+    def flush_buffer(idx):
+        if not write_buffer:
+            return
+        chunk = sorted(set(write_buffer))
+        write_buffer.clear()
+        seg_start = chunk[0]
+        seg_len = 0
+        for prev, cur in zip(chunk, chunk[1:]):
+            if cur == prev + 1:
+                seg_len += 1
+            else:
+                _register(seg_start, seg_len, idx)
+                seg_start = cur
+                seg_len = 0
+        _register(seg_start, seg_len, idx)
+
+    for idx, (ts, lba, size, rw) in enumerate(events):
+        page = lba // PAGE_SECTORS
+        if rw == "W":
+            write_buffer.append(page)
+            if len(write_buffer) >= group_size:
+                flush_buffer(idx)
+        else:  # R
+            seg_id = live.find(page)
+            read_total += 1
+            if seg_id is None:
+                continue
+            read_history.setdefault(seg_id, deque()).append(idx)
+            if seg_id in cache:
+                read_hits += 1
+                touch(seg_id, idx)
+            else:
+                evict_if_needed()
+                cache.add(seg_id)
+                touch(seg_id, idx)
+
+    flush_buffer(len(events))
     return read_hits, read_total
 
 
