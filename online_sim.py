@@ -442,6 +442,117 @@ def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=5
     return read_hits, read_total
 
 
+def build_and_run_freq_stability(events, capacity, group_size=GROUP_SIZE):
+    """Freq + '안정성(stability)' 결합형 (신규 제안). 세그먼트가 커버하는 LPN
+    범위가 역사적으로 얼마나 자주 재작성됐는지(volatility)를 반영한 정책.
+
+    학습된 인덱스 세그먼트는 겹치는 write가 들어오면 강제로 trim/삭제된다
+    (정체성 churn, results_msr_cambridge.txt에서 규명한 "재학습 비용"). 즉
+    자주 재작성되는 LPN 범위의 세그먼트는 read로 덜 맞아서가 아니라, 애초에
+    "곧 다시 무효화될 운명"이라 캐시에 오래 남겨둘 가치가 낮다. 이 신호는
+    freq/length와 달리 아직 검증해보지 않은, 학습된 인덱스 고유의 특성이다.
+
+    H(x) = L + freq(x) / (1 + avg_write_count(x))
+    - freq(x): read로 맞은 횟수 (build_and_run_lfu와 동일하게 집계)
+    - avg_write_count(x): 세그먼트가 커버하는 페이지들이 지금까지 write된
+      횟수의 평균 (페이지별 누적 write 카운터 page_write_count 기반)
+    """
+    live = LiveSegmentIndex()
+    write_buffer = []
+    page_write_count = {}
+
+    cache = set()
+    id_to_freq = {}
+    id_to_stability = {}  # seg_id -> avg_write_count(그 시점 기준)
+    current_priority = {}
+    heap = []
+    L = 0
+    seq = 0
+
+    read_hits = 0
+    read_total = 0
+
+    def evict_if_needed():
+        nonlocal L
+        if len(cache) >= capacity:
+            while heap:
+                h, s, sid = heapq.heappop(heap)
+                if sid in cache and current_priority.get(sid) == h:
+                    L = h
+                    cache.discard(sid)
+                    current_priority.pop(sid, None)
+                    break
+
+    def touch(seg_id):
+        nonlocal seq
+        freq = id_to_freq.get(seg_id, 0)
+        stability = id_to_stability.get(seg_id, 0)
+        h = L + freq / (1 + stability)
+        seq += 1
+        current_priority[seg_id] = h
+        heapq.heappush(heap, (h, seq, seg_id))
+
+    def cache_touch_insert(seg_id):
+        if seg_id in cache:
+            touch(seg_id)
+        else:
+            evict_if_needed()
+            cache.add(seg_id)
+            touch(seg_id)
+
+    def _register(start, length):
+        seg_id, removed_ids, trimmed = live.insert(start, length)
+        for rid in removed_ids:
+            cache.discard(rid)
+            current_priority.pop(rid, None)
+            id_to_freq.pop(rid, None)
+            id_to_stability.pop(rid, None)
+        total_wc = sum(page_write_count.get(p, 0) for p in range(start, start + length + 1))
+        id_to_stability[seg_id] = total_wc / (length + 1)
+        id_to_freq[seg_id] = 1
+        cache_touch_insert(seg_id)
+
+    def flush_buffer():
+        if not write_buffer:
+            return
+        chunk = sorted(set(write_buffer))
+        write_buffer.clear()
+        seg_start = chunk[0]
+        seg_len = 0
+        for prev, cur in zip(chunk, chunk[1:]):
+            if cur == prev + 1:
+                seg_len += 1
+            else:
+                _register(seg_start, seg_len)
+                seg_start = cur
+                seg_len = 0
+        _register(seg_start, seg_len)
+
+    for ts, lba, size, rw in events:
+        page = lba // PAGE_SECTORS
+        if rw == "W":
+            page_write_count[page] = page_write_count.get(page, 0) + 1
+            write_buffer.append(page)
+            if len(write_buffer) >= group_size:
+                flush_buffer()
+        else:  # R
+            seg_id = live.find(page)
+            read_total += 1
+            if seg_id is None:
+                continue
+            id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
+            if seg_id in cache:
+                read_hits += 1
+                touch(seg_id)
+            else:
+                evict_if_needed()
+                cache.add(seg_id)
+                touch(seg_id)
+
+    flush_buffer()
+    return read_hits, read_total
+
+
 def build_and_run_freq_length(events, capacity, group_size=GROUP_SIZE):
     """Freq+Length 결합형 eviction (신규 제안 정책).
 
