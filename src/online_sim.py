@@ -152,6 +152,8 @@ def build_and_run(events, capacity, group_size=GROUP_SIZE):
                 flush_buffer()
         else:  # R
             seg_id = live.find(page)
+            if seg_id is None:
+                continue
             read_total += 1
             if seg_id is not None and seg_id in cache:
                 read_hits += 1
@@ -226,6 +228,8 @@ def build_and_run_window(events, capacity, window, group_size=GROUP_SIZE):
                 flush_buffer()
         else:  # R
             seg_id = live.find(page)
+            if seg_id is None:
+                continue
             read_total += 1
             if seg_id is not None and seg_id in cache:
                 read_hits += 1
@@ -315,9 +319,9 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
                 flush_buffer()
         else:  # R
             seg_id = live.find(page)
-            read_total += 1
             if seg_id is None:
                 continue
+            read_total += 1
             id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
             if seg_id in cache:
                 read_hits += 1
@@ -426,9 +430,9 @@ def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=5
                 flush_buffer(idx)
         else:  # R
             seg_id = live.find(page)
-            read_total += 1
             if seg_id is None:
                 continue
+            read_total += 1
             read_history.setdefault(seg_id, deque()).append(idx)
             if seg_id in cache:
                 read_hits += 1
@@ -531,9 +535,9 @@ def build_and_run_slru(events, capacity, group_size=GROUP_SIZE, protected_frac=0
                 flush_buffer()
         else:  # R
             seg_id = live.find(page)
-            read_total += 1
             if seg_id is None:
                 continue
+            read_total += 1
             if seg_id in protected or seg_id in probationary:
                 read_hits += 1
             touch(seg_id)
@@ -637,9 +641,9 @@ def build_and_run_freq_stability(events, capacity, group_size=GROUP_SIZE):
                 flush_buffer()
         else:  # R
             seg_id = live.find(page)
-            read_total += 1
             if seg_id is None:
                 continue
+            read_total += 1
             id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
             if seg_id in cache:
                 read_hits += 1
@@ -757,9 +761,9 @@ def build_and_run_freq_length(events, capacity, group_size=GROUP_SIZE):
                 flush_buffer()
         else:  # R
             seg_id = live.find(page)
-            read_total += 1
             if seg_id is None:
                 continue
+            read_total += 1
             id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
             if seg_id in cache:
                 read_hits += 1
@@ -926,6 +930,8 @@ def build_and_run_oracle(events, capacity, group_size=GROUP_SIZE):
                 flush_buffer2(idx)
         else:
             seg_id = live2.find(page)
+            if seg_id is None:
+                continue
             read_total += 1
             if seg_id is not None and seg_id in cache:
                 read_hits += 1
