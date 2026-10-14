@@ -1,0 +1,6 @@
+===== homes =====
+이벤트: 17836701 (파싱 19.7초)
+유니크 페이지: 1684407, capacity(0.1%): 1684
+  NoLI-LRU  : hit=     376 total=  180986 ratio=0.0021  (13s)
+  LI-LRU    : hit=  135329 total=  180960 ratio=0.7478  (107s)
+  LI-LFU    : hit=  135499 total=  180960 ratio=0.7488  (128s)

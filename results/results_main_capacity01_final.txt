@@ -1,0 +1,31 @@
+===== homes =====
+이벤트: 17836701 (파싱 18.0초)
+유니크 페이지: 1684407, capacity(0.1%): 1684
+  NoLI-LRU  : hit=     376 total=  180986 ratio=0.0021  (9s)
+  LI-LRU    : hit=  135316 total=  180960 ratio=0.7478  (73s)
+  LI-LFU    : hit=  135516 total=  180960 ratio=0.7489  (81s)
+  SLRU      : hit=  136009 total=  180960 ratio=0.7516  (105s)
+  Oracle    : hit=  149087 total=  180960 ratio=0.8239  (186s)
+  SLRU vs LRU: +0.5%  |  SLRU vs LFU: +0.4%  |  LRU/Oracle: 90.8%
+
+===== proj_3 =====
+이벤트: 2244644 (파싱 5.2초)
+유니크 페이지: 498141, capacity(0.1%): 498
+  NoLI-LRU  : hit= 1228468 total= 3707490 ratio=0.3313  (3s)
+  LI-LRU    : hit= 3667681 total= 3707252 ratio=0.9893  (13s)
+  LI-LFU    : hit= 3666491 total= 3707252 ratio=0.9890  (17s)
+  SLRU      : hit= 3668228 total= 3707252 ratio=0.9895  (8s)
+  Oracle    : hit= 3684869 total= 3707252 ratio=0.9940  (20s)
+  SLRU vs LRU: +0.0%  |  SLRU vs LFU: +0.0%  |  LRU/Oracle: 99.5%
+
+===== hm_0 =====
+이벤트: 3993316 (파싱 4.2초)
+유니크 페이지: 390447, capacity(0.1%): 390
+  NoLI-LRU  : hit=  375588 total= 1091061 ratio=0.3442  (3s)
+  LI-LRU    : hit=  884077 total= 1088732 ratio=0.8120  (14s)
+  LI-LFU    : hit=  886013 total= 1088732 ratio=0.8138  (16s)
+  SLRU      : hit=  889827 total= 1088732 ratio=0.8173  (14s)
+  Oracle    : hit=  938003 total= 1088732 ratio=0.8616  (31s)
+  SLRU vs LRU: +0.7%  |  SLRU vs LFU: +0.4%  |  LRU/Oracle: 94.3%
+
+DONE
