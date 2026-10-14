@@ -116,7 +116,7 @@ def collect_features(events, capacity, group_size=GROUP_SIZE, window=WINDOW,
             cache.pop(rid, None)
             id_to_length.pop(rid, None)
         id_to_length[seg_id] = length
-        for sid, l in trimmed:
+        for sid, l, _is_new in trimmed:
             id_to_length[sid] = l
         cache_touch_insert(seg_id, idx)
 

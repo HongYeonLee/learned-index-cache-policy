@@ -166,7 +166,7 @@ def collect_features(events, capacity, group_size=GROUP_SIZE,
             id_to_length.pop(rid, None)
             id_to_freq.pop(rid, None)
         id_to_length[seg_id] = length
-        for sid, l in trimmed:
+        for sid, l, _is_new in trimmed:
             id_to_length[sid] = l
         cache_touch_insert(seg_id, idx)
 
@@ -269,6 +269,10 @@ def collect_features(events, capacity, group_size=GROUP_SIZE,
         "spearman_length_dist": spearman(lengths, dists),
         "spearman_freq_dist": spearman(freqs, dists),
         "spearman_age_length": spearman(ages, lengths),
+        # 교수님 피드백 5번: "세그먼트 길이가 길수록 frequency랑 연관성 있어야 함"을
+        # 직접 검증 - length와 freq 사이의 상관관계
+        "spearman_length_freq": spearman(lengths, freqs),
+        "spearman_length_freq_finite": spearman(lengths_f, freqs_f),
         # 다시 읽히는 세그먼트들만 놓고 본 상관관계 (sentinel 값에 안 묻히게)
         "spearman_age_dist_finite": spearman(ages_f, dists_f),
         "spearman_length_dist_finite": spearman(lengths_f, dists_f),
@@ -282,33 +286,37 @@ def collect_features(events, capacity, group_size=GROUP_SIZE,
 
 
 if __name__ == "__main__":
-    import sys
+    from parse_msr_trace import parse_msr_trace_multi
 
-    pattern = sys.argv[1] if len(sys.argv) > 1 else r"C:\Users\user\Downloads\homes\*.blkparse"
-    paths = sorted(glob.glob(pattern))
+    # 교수님 피드백 1번(capacity 0.1% 고정) 반영. 3개 트레이스 전부 측정(피드백 7번 엑셀 범위와 동일)
+    FRAC = 0.001
+    TRACES = [
+        ("homes", "fiu", sorted(glob.glob(r"C:\Users\user\Downloads\homes\*.blkparse"))),
+        ("proj_3", "msr", [r"C:\Users\user\Downloads\MSR-Cambridge\proj_3.csv.gz"]),
+        ("hm_0", "msr", [r"C:\Users\user\Downloads\MSR-Cambridge\hm_0.csv.gz"]),
+    ]
 
-    t0 = time.time()
-    events = parse_trace_multi(paths)
-    print(f"전체 이벤트: {len(events)} (파싱 {time.time()-t0:.1f}초)", flush=True)
-
-    unique_pages = len(set(lba // PAGE_SECTORS for (ts, lba, size, rw) in events))
-    print(f"유니크 페이지: {unique_pages}", flush=True)
-    print(flush=True)
-
-    fracs = [0.001, 0.005, 0.01, 0.03]
-    capacities = [max(int(unique_pages * f), 1) for f in fracs]
-
-    for frac, c in zip(fracs, capacities):
+    for name, kind, paths in TRACES:
+        print(f"===== {name} =====", flush=True)
         t0 = time.time()
-        stats = collect_features(events, c)
+        events = (parse_trace_multi if kind == "fiu" else parse_msr_trace_multi)(paths)
+        print(f"전체 이벤트: {len(events)} (파싱 {time.time()-t0:.1f}초)", flush=True)
+
+        unique_pages = len(set(lba // PAGE_SECTORS for (ts, lba, size, rw) in events))
+        capacity = max(int(unique_pages * FRAC), 1)
+        print(f"유니크 페이지: {unique_pages}, capacity(0.1%): {capacity}", flush=True)
+
+        t0 = time.time()
+        stats = collect_features(events, capacity)
         dt = time.time() - t0
-        print(f"===== capacity {frac*100:.2f}% (c={c}) =====", flush=True)
         print(f"  전체 샘플: evictions={stats['eviction_count']}, samples={stats['n_samples']}, "
               f"rows={stats['n_rows']}, 다시 안읽히는 비율={stats['frac_never_reused']*100:.1f}%  ({dt:.0f}s)",
               flush=True)
         print(f"  [전체 rows 기준 Spearman] age~dist={stats['spearman_age_dist']:.3f}  "
               f"length~dist={stats['spearman_length_dist']:.3f}  freq~dist={stats['spearman_freq_dist']:.3f}  "
               f"age~length={stats['spearman_age_length']:.3f}", flush=True)
+        print(f"  [피드백5: length~freq 직접 상관관계] 전체={stats['spearman_length_freq']:.3f}  "
+              f"다시 읽히는 것만={stats['spearman_length_freq_finite']:.3f}", flush=True)
         print(f"  [다시 읽히는 것만] age~dist={stats['spearman_age_dist_finite']:.3f}  "
               f"length~dist={stats['spearman_length_dist_finite']:.3f}  "
               f"freq~dist={stats['spearman_freq_dist_finite']:.3f}", flush=True)
@@ -316,3 +324,5 @@ if __name__ == "__main__":
               f"/ victim이 실제로 다시 읽혔던 경우만(n={stats['n_costly_evictions']}) "
               f"{stats['avg_victim_better_frac_costly']*100:.1f}%", flush=True)
         print(flush=True)
+
+    print("DONE", flush=True)
