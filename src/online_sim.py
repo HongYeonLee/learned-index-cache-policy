@@ -91,16 +91,20 @@ class LiveSegmentIndex:
         self.starts.add(start)                  # 새 세그먼트의 시작 페이지 번호 저장 ex. [10, 14, 20, 30] -> [12, 20, 30], 기존의 부분 세그먼트들은 밑에서 처리
         self.by_start[start] = (length, seg_id) # 새 세그먼트의 길이와 번호 저장      ex. 12: (3, 4)
 
-        trimmed = []                            # 살아남은 부분 세그먼트들의 세그먼트 번호와 최신 길이 저장 (seg_id, new_length)
-        for s, l, sid in reinsert:              # reinsert = [(10, 1, 0), (16, 3, 1)]
-            if sid is None:                     # 새로운 세그먼트 번호 지정이 필요한 경우
-                sid = self.next_id              
-                self.next_id += 1               
-            self.starts.add(s)                  # 부분 세그먼트의 시작 페이지 번호 저장 
+        trimmed = []                            # 살아남은 부분 세그먼트들의 (번호, 최신 길이, 새로 발급된 번호인지)
+        for s, l, sid in reinsert:              # reinsert = [(10, 1, 0), (16, 3, None)]
+            is_new = sid is None                # True면 "형제 조각(원래 번호를 재사용한 쪽)"이 따로 있다는 뜻
+            if is_new:                          # 새로운 세그먼트 번호 지정이 필요한 경우
+                sid = self.next_id
+                self.next_id += 1
+            self.starts.add(s)                  # 부분 세그먼트의 시작 페이지 번호 저장
             self.by_start[s] = (l, sid)         # 부분 세그먼트의 길이와 번호 저장
-            trimmed.append((sid, l))            # 살아남은 부분 세그먼트의 번호와 최신 길이 저장, 나중에 캐시쪽에서 길이가 바뀌었다는 것을 알기 위함  ex. 10 ~ 11: (0, 1), 16 ~ 19:(1, 3)
+            # is_new: 양쪽으로 쪼개질 때(has_left and has_right) 오른쪽 조각만 True.
+            # 바로 직전 원소가 그 형제(왼쪽, 원래 번호 재사용)이므로 호출하는 쪽에서
+            # "형제가 캐시에 있으면 이 새 번호도 캐시에 넣어야 공정하다"를 판단할 수 있음.
+            trimmed.append((sid, l, is_new))    # ex. 10~11: (0, 1, False), 16~19: (1, 3, False) 또는 (5, 3, True)
 
-        return seg_id, removed_ids, trimmed     # 새로 만든 세그먼트 번호, 완전히 사라진 기존 세그먼트 번호, 부분 세그먼트들의 번호와 길이  ex. 4, [], [(0, 1), (1, 3)]
+        return seg_id, removed_ids, trimmed     # 새로 만든 세그먼트 번호, 완전히 사라진 기존 세그먼트 번호, 부분 세그먼트들의 정보
 
 def build_and_run(events, capacity, group_size=GROUP_SIZE):
     """events: (ts, lba, size, rw) 리스트 (시간순 정렬되어 있어야 함).
@@ -139,10 +143,19 @@ def build_and_run(events, capacity, group_size=GROUP_SIZE):
                 seg_len = 0                     # 세그먼트 길이 0으로 초기화
         _register(seg_start, seg_len)           # 마지막 구간 등록
 
-    def _register(start, length): # trimmed 처리                                  # 새 세그먼트 등록
-        seg_id, removed_ids, _trimmed = live.insert(start, length)  # _trimmed: 이 정책은 세그먼트 길이를 안 쓰므로 무시
-        for rid in removed_ids:                                     
+    def _register(start, length):                                   # 새 세그먼트 등록
+        seg_id, removed_ids, trimmed = live.insert(start, length)
+        for rid in removed_ids:
             cache.pop(rid, None)                                    # 무효화된 기존 세그먼트는 캐시에서도 제거
+        last_reused_sid = None
+        for sid, l, is_new in trimmed:
+            if is_new:
+                # 형제 조각(왼쪽, 원래 번호 재사용)이 캐시에 있었다면 이 새 조각도 같이 캐시에 넣음
+                # (안 그러면 쪼개질 때 오른쪽 조각만 부당하게 캐시에서 빠지는 비대칭이 생김)
+                if last_reused_sid is not None and last_reused_sid in cache:
+                    cache_touch_insert(sid)
+            else:
+                last_reused_sid = sid
         cache_touch_insert(seg_id)                                  # 새로 만들어진 세그먼트는 방금 썼으니 캐시에 올라감
 
     for ts, lba, size, rw in events:
@@ -220,7 +233,7 @@ def build_and_run_window(events, capacity, window, group_size=GROUP_SIZE):
             cache.pop(rid, None)
             id_to_length.pop(rid, None)
         id_to_length[seg_id] = length
-        for sid, l in trimmed:
+        for sid, l, _is_new in trimmed:
             id_to_length[sid] = l
         cache_touch_insert(seg_id)
 
@@ -291,12 +304,21 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
             touch(seg_id)
 
     def _register(start, length):
-        seg_id, removed_ids, _trimmed = live.insert(start, length)  # _trimmed: 이 정책은 세그먼트 길이를 안 쓰므로 무시
+        seg_id, removed_ids, trimmed = live.insert(start, length)
         for rid in removed_ids:
             cache.discard(rid)
             current_priority.pop(rid, None)
             id_to_freq.pop(rid, None)
         id_to_freq[seg_id] = 1
+        last_reused_sid = None
+        for sid, l, is_new in trimmed:
+            if is_new:
+                # 형제 조각(원래 번호 재사용 쪽)이 캐시에 있었으면 freq 이력을 그대로 물려받아 같이 캐시에 넣음
+                if last_reused_sid is not None and last_reused_sid in cache:
+                    id_to_freq[sid] = id_to_freq.get(last_reused_sid, 0)
+                    cache_touch_insert(sid)
+            else:
+                last_reused_sid = sid
         cache_touch_insert(seg_id)
 
     def flush_buffer():
@@ -512,10 +534,21 @@ def build_and_run_slru(events, capacity, group_size=GROUP_SIZE, protected_frac=0
             insert_new(seg_id)
 
     def _register(start, length):
-        seg_id, removed_ids, _trimmed = live.insert(start, length)  # _trimmed: 이 정책은 세그먼트 길이를 안 쓰므로 무시
+        seg_id, removed_ids, trimmed = live.insert(start, length)
         for rid in removed_ids:
             protected.pop(rid, None)
             probationary.pop(rid, None)
+        last_reused_sid = None
+        for sid, l, is_new in trimmed:
+            if is_new:
+                # 형제 조각이 protected/probationary 어디든 있었으면 이 새 조각도 캐시에 포함
+                # (touch()가 알아서 probationary에 새로 넣어줌)
+                if last_reused_sid is not None and (
+                    last_reused_sid in protected or last_reused_sid in probationary
+                ):
+                    touch(sid)
+            else:
+                last_reused_sid = sid
         insert_new(seg_id)
 
     def flush_buffer():
@@ -741,7 +774,7 @@ def build_and_run_freq_length(events, capacity, group_size=GROUP_SIZE):
             id_to_freq.pop(rid, None)
         id_to_length[seg_id] = length
         id_to_freq[seg_id] = 1  # 방금 write로 만들어짐 = 첫 사용으로 취급
-        for sid, l in trimmed:
+        for sid, l, _is_new in trimmed:
             id_to_length[sid] = l
             if sid in cache:
                 touch(sid)  # 길이가 바뀌었으니 우선순위 갱신(freq는 유지)
@@ -916,10 +949,17 @@ def build_and_run_oracle(events, capacity, group_size=GROUP_SIZE):
             touch(seg_id, idx)
 
     def _register(start, length, idx):
-        seg_id, removed_ids, _trimmed = live2.insert(start, length)  # _trimmed: 이 정책은 세그먼트 길이를 안 쓰므로 무시
+        seg_id, removed_ids, trimmed = live2.insert(start, length)
         for rid in removed_ids:
             cache.discard(rid)
             current_priority.pop(rid, None)
+        last_reused_sid = None
+        for sid, l, is_new in trimmed:
+            if is_new:
+                if last_reused_sid is not None and last_reused_sid in cache:
+                    cache_touch_insert(sid, idx)
+            else:
+                last_reused_sid = sid
         cache_touch_insert(seg_id, idx)
 
     def flush_buffer2(idx):
