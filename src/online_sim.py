@@ -17,154 +17,158 @@ from collections import OrderedDict, deque
 import bisect
 import heapq
 
-PAGE_SECTORS = 8
-GROUP_SIZE = 256
+PAGE_SECTORS = 8    # 한 페이지는 8개의 섹터로 이루어짐. 섹터 하나의 크기는 512바이트, 페이지는 4kb
+GROUP_SIZE = 256    # 데이터 버퍼의 크기, 쓰기 요청 256개를 모아서 처리
 
-
-class LiveSegmentIndex:
-    """현재 시점에 유효한(겹치지 않는) 세그먼트들을 관리.
+"""현재 시점에 유효한(겹치지 않는) 세그먼트들을 관리.
     내부적으로 시작 LPN 기준으로 정렬된 리스트를 유지 -> O(log n) 조회,
     겹치는 옛 세그먼트 제거도 지원."""
+class LiveSegmentIndex:
 
     def __init__(self):
-        self.starts = SortedList()          # 정렬된 시작 LPN들
-        self.by_start = {}                   # start -> (length, seg_id)
-        self.next_id = 0
+        self.starts = SortedList()          # 살아있는 세그먼트들의 시작 페이지 번호 목록 (항상 정렬됨)  ex. [10, 14, 20, 30]이면 시작 LPA가 각 원소인 총 4개의 세그먼트
+        self.by_start = {}                  # 세그먼트 정보 딕셔너리, 세그먼트 시작 페이지 번호 -> (length, seg_id)  ex. 10: (3, 0) # 시작 LPA 10, 길이3, 세그먼트 번호 0 (LPA 10 ~ 13 커버), 14: (5, 1) #시작 LPA 14, 길이 5, 세그먼트 번호 1
+        self.next_id = 0                    # 다음에 새 세그먼트에 줄 번호 (0, 1, 2, ...)
 
     def find(self, page):
         """page를 커버하는 살아있는 세그먼트의 id를 반환 (없으면 None)."""
-        idx = self.starts.bisect_right(page) - 1
-        if idx < 0:
+        idx = self.starts.bisect_right(page) - 1    # ex. page = 16일 경우, 이분 탐색으로 [10, 14, 20, 30]에서 20의 위치 2를 리턴, LPA 16을 커버하는 세그먼트는 그 보다 한 칸 앞인 세그먼트일테니 -1
+        if idx < 0:                                 # ex. page = 5일 경우, 10의 위치 0 리턴, -1해서 idx값 -1. LPA 5를 커버하는 세그먼트가 없는 경우
             return None
-        s = self.starts[idx]
-        length, seg_id = self.by_start[s]
-        if s <= page <= s + length:
-            return seg_id
-        return None
+        s = self.starts[idx]                        # 조회하려는 페이지를 커버한다고 예상하는 세그먼트의 시작 LPA 가져옴
+        length, seg_id = self.by_start[s]           # 그 세그먼트의 길이와 번호를 가져옴
+        if s <= page <= s + length:                 # 조회하려는 페이지가 실제 그 세그먼트에 있으면
+            return seg_id                           # 해당 세그먼트 번호 리턴
+        return None                                 # 조회하려는 페이지가 실제 그 세그먼트에 없으면 None 리턴
 
-    def insert(self, start, length):
+    def insert(self, start, length):    # 새로운 세그먼트 등록 ex. start = 12, length = 3, 12 ~ 15 범위 커버
         """새 세그먼트를 등록. 겹치는 기존 세그먼트는 "겹치는 부분만" 잘라내고
         (LeaFTL의 seg_merge처럼) 겹치지 않는 나머지는 살려서 다시 등록함.
         완전히 겹쳐서 남는 부분이 없는 경우만 진짜로 제거된 것으로 취급하고
         그 seg_id를 removed_ids로 반환 (캐시에서 지워야 함).
         부분적으로 남은 조각은 원래 seg_id를 그대로 씀(캐시에 남아있으면 계속 유효),
         둘로 쪼개지는 경우엔 한쪽만 원래 id를 쓰고 나머지는 새 id를 받음."""
-        new_end = start + length
-        removed_ids = []
-        reinsert = []  # (start, length, id_or_None)
+        new_end = start + length    # ex. start LPA = 12, length = 3 -> new_end = 15, LPA 12 ~ 15페이지 커버 세그먼트
+        removed_ids = []            # 새로운 세그먼트 생성으로 인해 통째로 범위가 겹쳐서 완전히 사라지는 세그먼트 번호 목록
+        reinsert = []               # 일부만 범위가 겹쳐서 부분적으로 남은 세그먼트의 정보 (start, length, id_or_None), 세그먼트가 둘로 쪼개질 때 한 쪽 새 새그먼트 번호 필요 (None)
 
-        overlap_starts = []
-        idx = self.starts.bisect_right(start) - 1
-        if idx >= 0:
-            s = self.starts[idx]
-            if s < start:  # s == start인 경우는 아래 range 슬라이스에서 처리 (중복 방지)
-                l, sid = self.by_start[s]
-                if s + l >= start:
-                    overlap_starts.append(s)
-        lo = self.starts.bisect_left(start)
-        hi = self.starts.bisect_right(new_end)
-        overlap_starts.extend(self.starts[lo:hi])
+        overlap_starts = []         # 겹치는 세그먼트의 시작 LPA를 저장
+        idx = self.starts.bisect_right(start) - 1   # ex. starts = [10, 14, 20, 30], start(삽입하려는 새 세그먼트의 시작 LPA) = 12 -> 이분 탐색시 14의 위치 1 리턴, -1 해서 idx에 0 저장
+        if idx >= 0:                                # 기존 세그먼트들 사이에 끼어드는 새 세그먼트일 경우 (왼쪽 이웃 세그먼트가 있는가)
+            s = self.starts[idx]                    # ex. starts[0] = 10, s는 10. 기존의 시작 LPA가 10인 세그먼트와 범위가 겹칠 수가 있으니 확인
+            if s < start:                           # 기존 세그먼트가 새 세그먼트보다 LPA 커버 범위가 더 앞인가 ex. 기존 세그먼트 10 ~ 13, 새 세그먼트 12 ~ 15,   s == start인 경우는 아래 range 슬라이스에서 처리 (중복 방지)
+                l, sid = self.by_start[s]           # 기존 세그먼트의 길이와 번호를 가져옴
+                if s + l >= start:                  # 기존 세그먼트의 끝이 새 세그먼트의 시작점 이상인가? ex. 10 + 3 = 13 >= 12 ? -> true, 만약 기존 세그먼트가 10 ~ 11, 새 세그먼트 12 ~ 15면 안겹침
+                    overlap_starts.append(s)        # 위 두 조건을 모두 만족시 두 세그먼트간의 겹치는 범위가 있다는 뜻. (기존 세그먼트 범위의 일부가 대체되는 경우), 겹치는 부분이 있는 기존 세그먼트의 시작 LPA 저장 ex. [10]
 
-        for s in overlap_starts:
-            l, sid = self.by_start[s]
-            old_end = s + l
-            del self.by_start[s]
-            self.starts.remove(s)
+                                                    # 위 조건에 해당 + 위 조건에 해당하지 않는 경우 (idx < 0 | s >= start | s + l < start): 새 세그먼트의 범위 안에 기존 세그먼트가 겹치는 경우, 반드시 겹침
+        lo = self.starts.bisect_left(start)         # ex1. start = 12, lo = 1                                   ex2. start = 14, new_end = 15인 경우, lo = 1
+        hi = self.starts.bisect_right(new_end)      # ex1. new_end = 15, hi = 2                                 ex2. new_ned = 15, hi = 2
+        overlap_starts.extend(self.starts[lo:hi])   # ex1. start[lo:hi] = [14] -> overlap_starts = [10, 14]     ex2. start[10:hi] = [14] -> overlap_starts = [14]
 
-            has_left = s < start
-            has_right = old_end > new_end
+        for s in overlap_starts:                    # 범위가 겹치는 기존 세그먼트에 대해        ex. overlap_starts = [10, 14]    
+            l, sid = self.by_start[s]               # 기존 세그먼트의 길이가 번호를 가져옴      ex. s = 10, l, sid = (3, 0)     s = 14, l, sid = (5, 1)
+            old_end = s + l                         # 기존 세그먼트의 마지막 LPA 페이지 번호    ex. s = 10, old_end = 13        s = 14, old_end = 19
+            del self.by_start[s]                    # 세그먼트 정보 딕셔너리에서도 지움
+            self.starts.remove(s)                   # 살아있는 세그먼트 번호 목록에서 지움
+                                                    # 먼저 리스트에서 지움으로서 나중에 잘린 세그먼트들을 같은 시작 페이지 번호(키)로 넣을 때의 충돌 방지
+            has_left = s < start                    # 기존 세그먼트가 새로운 세그먼트 범위의 왼쪽에도 남는지    ex. 기존: 10 ~ 13, new: 12 ~ 15 -> 10 ~ 11는 그대로 살아남음
+            has_right = old_end > new_end           # 기존 세그먼트가 새로운 세그먼트 범위의 오른쪽에도 남는지  ex. 기존: 14 ~ 19, new: 12 ~ 15 -> 16 ~ 19는 그대로 살아남음
 
-            if has_left and has_right:
-                reinsert.append((s, (start - 1) - s, sid))
-                reinsert.append((new_end + 1, old_end - (new_end + 1), None))
-            elif has_left:
-                reinsert.append((s, (start - 1) - s, sid))
-            elif has_right:
-                reinsert.append((new_end + 1, old_end - (new_end + 1), sid))
+            if has_left and has_right:                                          # 좌우 양쪽 범위에 남는 경우    ex. 기존 세그먼트 [============]
+                reinsert.append((s, (start - 1) - s, sid))                      #                                   새 세그먼트     [====]
+                reinsert.append((new_end + 1, old_end - (new_end + 1), None))   #                                  결과         [==]     [===]                                
+
+            elif has_left:                                                      # 왼쪽 범위만 남는 경우
+                reinsert.append((s, (start - 1) - s, sid))                      # 왼쪽 범위에 해당하는 정보 (시작 LPA, 길이, 세그먼트 번호(기존 세그먼트와 동일))   ex. (10, (12 - 1) - 10, 0) = (10, 1, 0): 10 ~ 11
+            elif has_right:                                                     # 오른쪽 범위만 남는 경우
+                reinsert.append((new_end + 1, old_end - (new_end + 1), sid))    # 오른쪽 범위에 해당하는 정보   ex. (15 + 1, 19 - (15 + 1), None) = (16, 3, 1): 16 ~ 19, 세그먼트 번호는 새로 부여
             else:
-                removed_ids.append(sid)  # 완전히 겹쳐서 남는 게 없음 -> 진짜 제거
+                removed_ids.append(sid)                                         # 완전히 겹쳐서 남는 게 없음 -> 진짜 제거
 
-        seg_id = self.next_id
-        self.next_id += 1
-        self.starts.add(start)
-        self.by_start[start] = (length, seg_id)
+        seg_id = self.next_id                   # 새 세그먼트 번호 발급     ex. 4
+        self.next_id += 1                       # 다음 세그먼트 번호 갱신   ex. 5
+        self.starts.add(start)                  # 새 세그먼트의 시작 페이지 번호 저장 ex. [10, 14, 20, 30] -> [12, 20, 30], 기존의 부분 세그먼트들은 밑에서 처리
+        self.by_start[start] = (length, seg_id) # 새 세그먼트의 길이와 번호 저장      ex. 12: (3, 4)
 
-        trimmed = []  # (seg_id, new_length) - 살아남은 조각들의 최신 길이
-        for s, l, sid in reinsert:
-            if sid is None:
-                sid = self.next_id
-                self.next_id += 1
-            self.starts.add(s)
-            self.by_start[s] = (l, sid)
-            trimmed.append((sid, l))
+        trimmed = []                            # 살아남은 부분 세그먼트들의 세그먼트 번호와 최신 길이 저장 (seg_id, new_length)
+        for s, l, sid in reinsert:              # reinsert = [(10, 1, 0), (16, 3, 1)]
+            if sid is None:                     # 새로운 세그먼트 번호 지정이 필요한 경우
+                sid = self.next_id              
+                self.next_id += 1               
+            self.starts.add(s)                  # 부분 세그먼트의 시작 페이지 번호 저장 
+            self.by_start[s] = (l, sid)         # 부분 세그먼트의 길이와 번호 저장
+            trimmed.append((sid, l))            # 살아남은 부분 세그먼트의 번호와 최신 길이 저장, 나중에 캐시쪽에서 길이가 바뀌었다는 것을 알기 위함  ex. 10 ~ 11: (0, 1), 16 ~ 19:(1, 3)
 
-        return seg_id, removed_ids, trimmed
-
+        return seg_id, removed_ids, trimmed     # 새로 만든 세그먼트 번호, 완전히 사라진 기존 세그먼트 번호, 부분 세그먼트들의 번호와 길이  ex. 4, [], [(0, 1), (1, 3)]
 
 def build_and_run(events, capacity, group_size=GROUP_SIZE):
     """events: (ts, lba, size, rw) 리스트 (시간순 정렬되어 있어야 함).
     반환: (read_hits, read_total)"""
     live = LiveSegmentIndex()
-    cache = OrderedDict()  # 순수 LRU (교수님 지적 반영: write는 hit ratio에 안 넣음)
+    cache = OrderedDict()  # 순수 LRU, write는 hit ratio에 안 넣음)
     write_buffer = []
 
     read_hits = 0
     read_total = 0
 
     def evict_if_needed():
-        if len(cache) >= capacity:
-            cache.popitem(last=False)
+        if len(cache) >= capacity:      # 캐시가 꽉 찼을 경우
+            cache.popitem(last=False)   # 가장 오래된 것 (가장 맨 앞) 제거
 
-    def cache_touch_insert(seg_id):
-        if seg_id in cache:
-            cache.move_to_end(seg_id)
-        else:
-            evict_if_needed()
-            cache[seg_id] = True
+    def cache_touch_insert(seg_id):     
+        if seg_id in cache:             # 이미 캐시에 세그먼트가 있을 경우
+            cache.move_to_end(seg_id)   # 가장 최신으로 갱신 (가장 맨 뒤)
+        else:                           # 캐시에 세그먼트가 없을 경우
+            evict_if_needed()           # 캐시가 꽉 찼을 경우 eviction
+            cache[seg_id] = True        # 캐시에 새 세그먼트 올림, 세그먼트의 길이는 고려x, LRU
 
     def flush_buffer():
-        if not write_buffer:
+        if not write_buffer:                    # 버퍼가 비었을 경우
             return
-        chunk = sorted(set(write_buffer))
-        write_buffer.clear()
-        seg_start = chunk[0]
-        seg_len = 0
-        for prev, cur in zip(chunk, chunk[1:]):
-            if cur == prev + 1:
-                seg_len += 1
-            else:
-                _register(seg_start, seg_len)
-                seg_start = cur
-                seg_len = 0
-        _register(seg_start, seg_len)
+        chunk = sorted(set(write_buffer))       # 버퍼에서 중복 제거 + 정렬 => chunk 
+        write_buffer.clear()                    # 버퍼 비우기
+        seg_start = chunk[0]                    # 첫 연속 구간의 시작 페이지 번호
+        seg_len = 0                             # 생성될 세그먼트의 길이
+        for prev, cur in zip(chunk, chunk[1:]): # 버퍼에 있는 LPA들의 앞뒤 쌍을 차례로 보면서 연속인지 확인 ex. chunk = [3, 4, 5, 9, 10, 11, 20], chunk[1:] = [4, 5, 9, 10, 11, 20], zip: 같은 위치끼리 쌍으로 묶기, (3, 4) (4, 5), (5, 9)
+            if cur == prev + 1:                 # 현재 쓰기 요청 LPA가 이전 쓰기 요청 LPA의 연속 값일 경우
+                seg_len += 1                    # 생성될 세그먼트의 길이 증가
+            else:                               # 연속 요청이 끊기면
+                _register(seg_start, seg_len)   # 지금까지 연속되었던 구간을 세그먼트로 등록
+                seg_start = cur                 # 다음으로 만들 세그먼트의 시작 페이지 번호 지정
+                seg_len = 0                     # 세그먼트 길이 0으로 초기화
+        _register(seg_start, seg_len)           # 마지막 구간 등록
 
-    def _register(start, length):
-        seg_id, removed_ids, trimmed = live.insert(start, length)
-        for rid in removed_ids:
-            cache.pop(rid, None)  # 무효화된 옛 세그먼트는 캐시에서도 제거
-        cache_touch_insert(seg_id)  # 새로 만들어진 세그먼트는 방금 썼으니 캐시에 올라감
+    def _register(start, length): # trimmed 처리                                  # 새 세그먼트 등록
+        seg_id, removed_ids, _trimmed = live.insert(start, length)  # _trimmed: 이 정책은 세그먼트 길이를 안 쓰므로 무시
+        for rid in removed_ids:                                     
+            cache.pop(rid, None)                                    # 무효화된 기존 세그먼트는 캐시에서도 제거
+        cache_touch_insert(seg_id)                                  # 새로 만들어진 세그먼트는 방금 썼으니 캐시에 올라감
 
     for ts, lba, size, rw in events:
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS   # size가 여러 페이지에 걸치면 끝 페이지도 계산
         if rw == "W":
-            write_buffer.append(page)
+            for page in range(start_page, end_page + 1):      # 요청이 덮는 페이지 전부 버퍼에 추가
+                write_buffer.append(page)
             if len(write_buffer) >= group_size:
                 flush_buffer()
         else:  # R
-            seg_id = live.find(page)
-            if seg_id is None:
-                continue
-            read_total += 1
-            if seg_id is not None and seg_id in cache:
-                read_hits += 1
-                cache.move_to_end(seg_id)
-            elif seg_id is not None:
-                evict_if_needed()
-                cache[seg_id] = True
-            # seg_id가 None이면 (한 번도 안 쓰인 페이지) 집계에서 제외
+            for page in range(start_page, end_page + 1):      # 요청이 덮는 페이지마다 각각 hit/miss 판정
+                seg_id = live.find(page)
+                if seg_id is None:
+                    continue
+                read_total += 1
+                if seg_id in cache:
+                    read_hits += 1
+                    cache.move_to_end(seg_id)   # OrderedDict, 맨 앞 = 가장 오래된 것, 맨 뒤 = 가장 최근
+                else:
+                    evict_if_needed()           # 캐시가 꽉 차있으면 eviction
+                    cache[seg_id] = True
+                # seg_id가 None이면 (한 번도 안 쓰인 페이지) 집계에서 제외
 
-    flush_buffer()  # 트레이스 끝에 남은 버퍼 처리
-    return read_hits, read_total
+    flush_buffer()                  # 트레이스 끝에 남은 버퍼 처리
+    return read_hits, read_total    # read hit 횟수, 총 read 횟수 리턴
 
 
 def build_and_run_window(events, capacity, window, group_size=GROUP_SIZE):
@@ -287,7 +291,7 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
             touch(seg_id)
 
     def _register(start, length):
-        seg_id, removed_ids, trimmed = live.insert(start, length)
+        seg_id, removed_ids, _trimmed = live.insert(start, length)  # _trimmed: 이 정책은 세그먼트 길이를 안 쓰므로 무시
         for rid in removed_ids:
             cache.discard(rid)
             current_priority.pop(rid, None)
@@ -312,24 +316,27 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
         _register(seg_start, seg_len)
 
     for ts, lba, size, rw in events:
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            write_buffer.append(page)
+            for page in range(start_page, end_page + 1):
+                write_buffer.append(page)
             if len(write_buffer) >= group_size:
                 flush_buffer()
         else:  # R
-            seg_id = live.find(page)
-            if seg_id is None:
-                continue
-            read_total += 1
-            id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
-            if seg_id in cache:
-                read_hits += 1
-                touch(seg_id)
-            else:
-                evict_if_needed()
-                cache.add(seg_id)
-                touch(seg_id)
+            for page in range(start_page, end_page + 1):
+                seg_id = live.find(page)
+                if seg_id is None:
+                    continue
+                read_total += 1
+                id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
+                if seg_id in cache:
+                    read_hits += 1
+                    touch(seg_id)
+                else:
+                    evict_if_needed()
+                    cache.add(seg_id)
+                    touch(seg_id)
 
     flush_buffer()
     return read_hits, read_total
@@ -505,7 +512,7 @@ def build_and_run_slru(events, capacity, group_size=GROUP_SIZE, protected_frac=0
             insert_new(seg_id)
 
     def _register(start, length):
-        seg_id, removed_ids, trimmed = live.insert(start, length)
+        seg_id, removed_ids, _trimmed = live.insert(start, length)  # _trimmed: 이 정책은 세그먼트 길이를 안 쓰므로 무시
         for rid in removed_ids:
             protected.pop(rid, None)
             probationary.pop(rid, None)
@@ -528,19 +535,22 @@ def build_and_run_slru(events, capacity, group_size=GROUP_SIZE, protected_frac=0
         _register(seg_start, seg_len)
 
     for ts, lba, size, rw in events:
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            write_buffer.append(page)
+            for page in range(start_page, end_page + 1):
+                write_buffer.append(page)
             if len(write_buffer) >= group_size:
                 flush_buffer()
         else:  # R
-            seg_id = live.find(page)
-            if seg_id is None:
-                continue
-            read_total += 1
-            if seg_id in protected or seg_id in probationary:
-                read_hits += 1
-            touch(seg_id)
+            for page in range(start_page, end_page + 1):
+                seg_id = live.find(page)
+                if seg_id is None:
+                    continue
+                read_total += 1
+                if seg_id in protected or seg_id in probationary:
+                    read_hits += 1
+                touch(seg_id)
 
     flush_buffer()
     return read_hits, read_total
@@ -789,26 +799,29 @@ def build_and_run_page_level(events, capacity):
     read_total = 0
 
     for ts, lba, size, rw in events:
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            written.add(page)
-            if page in cache:
-                cache.move_to_end(page)
-            else:
-                if len(cache) >= capacity:
-                    cache.popitem(last=False)
-                cache[page] = True
+            for page in range(start_page, end_page + 1):
+                written.add(page)
+                if page in cache:
+                    cache.move_to_end(page)
+                else:
+                    if len(cache) >= capacity:
+                        cache.popitem(last=False)
+                    cache[page] = True
         else:  # R
-            if page not in written:
-                continue
-            read_total += 1
-            if page in cache:
-                read_hits += 1
-                cache.move_to_end(page)
-            else:
-                if len(cache) >= capacity:
-                    cache.popitem(last=False)
-                cache[page] = True
+            for page in range(start_page, end_page + 1):
+                if page not in written:
+                    continue
+                read_total += 1
+                if page in cache:
+                    read_hits += 1
+                    cache.move_to_end(page)
+                else:
+                    if len(cache) >= capacity:
+                        cache.popitem(last=False)
+                    cache[page] = True
 
     return read_hits, read_total
 
@@ -847,15 +860,18 @@ def build_and_run_oracle(events, capacity, group_size=GROUP_SIZE):
         live1.insert(seg_start, seg_len)
 
     for idx, (ts, lba, size, rw) in enumerate(events):
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            write_buffer1.append(page)
+            for page in range(start_page, end_page + 1):
+                write_buffer1.append(page)
             if len(write_buffer1) >= group_size:
                 flush_buffer1()
         else:
-            seg_id = live1.find(page)
-            if seg_id is not None:
-                read_positions_by_segid.setdefault(seg_id, []).append(idx)
+            for page in range(start_page, end_page + 1):
+                seg_id = live1.find(page)
+                if seg_id is not None:
+                    read_positions_by_segid.setdefault(seg_id, []).append(idx)
     flush_buffer1()
 
     # ---------- 2차 패스: Oracle 캐시 시뮬레이션 ----------
@@ -900,7 +916,7 @@ def build_and_run_oracle(events, capacity, group_size=GROUP_SIZE):
             touch(seg_id, idx)
 
     def _register(start, length, idx):
-        seg_id, removed_ids, trimmed = live2.insert(start, length)
+        seg_id, removed_ids, _trimmed = live2.insert(start, length)  # _trimmed: 이 정책은 세그먼트 길이를 안 쓰므로 무시
         for rid in removed_ids:
             cache.discard(rid)
             current_priority.pop(rid, None)
@@ -923,23 +939,26 @@ def build_and_run_oracle(events, capacity, group_size=GROUP_SIZE):
         _register(seg_start, seg_len, idx)
 
     for idx, (ts, lba, size, rw) in enumerate(events):
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            write_buffer2.append(page)
+            for page in range(start_page, end_page + 1):
+                write_buffer2.append(page)
             if len(write_buffer2) >= group_size:
                 flush_buffer2(idx)
         else:
-            seg_id = live2.find(page)
-            if seg_id is None:
-                continue
-            read_total += 1
-            if seg_id is not None and seg_id in cache:
-                read_hits += 1
-                touch(seg_id, idx)
-            elif seg_id is not None:
-                evict_if_needed()
-                cache.add(seg_id)
-                touch(seg_id, idx)
+            for page in range(start_page, end_page + 1):
+                seg_id = live2.find(page)
+                if seg_id is None:
+                    continue
+                read_total += 1
+                if seg_id in cache:
+                    read_hits += 1
+                    touch(seg_id, idx)
+                else:
+                    evict_if_needed()
+                    cache.add(seg_id)
+                    touch(seg_id, idx)
 
     flush_buffer2(len(events))
     return read_hits, read_total
