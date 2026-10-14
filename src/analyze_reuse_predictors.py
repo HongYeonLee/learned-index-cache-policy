@@ -98,15 +98,18 @@ def collect_features(events, capacity, group_size=GROUP_SIZE,
         live1.insert(seg_start, seg_len)
 
     for idx, (ts, lba, size, rw) in enumerate(events):
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            write_buffer1.append(page)
+            for page in range(start_page, end_page + 1):
+                write_buffer1.append(page)
             if len(write_buffer1) >= group_size:
                 flush_buffer1()
         else:
-            seg_id = live1.find(page)
-            if seg_id is not None:
-                read_positions_by_segid.setdefault(seg_id, []).append(idx)
+            for page in range(start_page, end_page + 1):
+                seg_id = live1.find(page)
+                if seg_id is not None:
+                    read_positions_by_segid.setdefault(seg_id, []).append(idx)
     flush_buffer1()
 
     def next_read_index(seg_id, after_idx):
@@ -184,22 +187,27 @@ def collect_features(events, capacity, group_size=GROUP_SIZE,
         _register(seg_start, seg_len, idx)
 
     for idx, (ts, lba, size, rw) in enumerate(events):
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            write_buffer2.append(page)
+            for page in range(start_page, end_page + 1):
+                write_buffer2.append(page)
             if len(write_buffer2) >= group_size:
                 flush_buffer2(idx)
         else:
-            seg_id = live2.find(page)
-            read_total += 1
-            if seg_id is not None and seg_id in cache:
-                read_hits += 1
-                cache.move_to_end(seg_id)
-                id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
-            elif seg_id is not None:
-                evict_if_needed(idx)
-                cache[seg_id] = True
-                id_to_freq[seg_id] = 1
+            for page in range(start_page, end_page + 1):
+                seg_id = live2.find(page)
+                if seg_id is None:
+                    continue
+                read_total += 1
+                if seg_id in cache:
+                    read_hits += 1
+                    cache.move_to_end(seg_id)
+                    id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
+                else:
+                    evict_if_needed(idx)
+                    cache[seg_id] = True
+                    id_to_freq[seg_id] = 1
 
     flush_buffer2(n_events)
 
