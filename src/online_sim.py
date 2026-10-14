@@ -20,6 +20,32 @@ import heapq
 PAGE_SECTORS = 8    # 한 페이지는 8개의 섹터로 이루어짐. 섹터 하나의 크기는 512바이트, 페이지는 4kb
 GROUP_SIZE = 256    # 데이터 버퍼의 크기, 쓰기 요청 256개를 모아서 처리
 
+
+def insert_after(od, after_key, new_key):
+    """OrderedDict od에서 after_key 바로 다음 자리에 new_key를 끼워넣는다.
+    (값은 전부 True만 쓰므로 값 자체는 신경 안 씀)
+
+    세그먼트가 양쪽으로 쪼개질 때, 오른쪽(새 번호) 조각을 맨 뒤(MRU)로 보내면
+    "방금 쓰인 것"처럼 부당하게 유리해진다 - 실제로는 이번 쓰기가 그 페이지를
+    건드린 게 아니라 그냥 번호만 새로 받은 것뿐이기 때문. 그래서 형제(왼쪽,
+    원래 번호를 재사용한 조각)와 똑같은 recency 위치에 넣어서, 부모 세그먼트가
+    마지막으로 쓰였던 시점의 recency를 그대로 물려받게 한다.
+
+    after_key가 od에 없으면(이미 evict된 경우 등) 그냥 맨 뒤에 추가한다."""
+    if after_key not in od:
+        od[new_key] = True
+        return
+    tail_keys = []
+    while True:
+        k = next(reversed(od))   # 지금 맨 뒤(가장 최근)에 있는 키
+        if k == after_key:
+            break
+        tail_keys.append(k)
+        del od[k]
+    od[new_key] = True            # after_key 바로 뒤(지금은 맨 뒤)에 삽입
+    for k in reversed(tail_keys):  # 떼어냈던 뒷부분을 원래 순서대로 다시 붙임
+        od[k] = True
+
 """현재 시점에 유효한(겹치지 않는) 세그먼트들을 관리.
     내부적으로 시작 LPN 기준으로 정렬된 리스트를 유지 -> O(log n) 조회,
     겹치는 옛 세그먼트 제거도 지원."""
@@ -151,9 +177,15 @@ def build_and_run(events, capacity, group_size=GROUP_SIZE):
         for sid, l, is_new in trimmed:
             if is_new:
                 # 형제 조각(왼쪽, 원래 번호 재사용)이 캐시에 있었다면 이 새 조각도 같이 캐시에 넣음
-                # (안 그러면 쪼개질 때 오른쪽 조각만 부당하게 캐시에서 빠지는 비대칭이 생김)
+                # (안 그러면 쪼개질 때 오른쪽 조각만 부당하게 캐시에서 빠지는 비대칭이 생김).
+                # 단, 맨 뒤(MRU)로 보내면 "방금 쓰인 것"처럼 부당하게 유리해지므로
+                # 형제와 똑같은 recency 위치에 끼워넣는다 (insert_after).
                 if last_reused_sid is not None and last_reused_sid in cache:
-                    cache_touch_insert(sid)
+                    evict_if_needed()
+                    if last_reused_sid in cache:   # evict 때문에 형제 자신이 방금 쫓겨났을 수도 있음
+                        insert_after(cache, last_reused_sid, sid)
+                    else:
+                        cache[sid] = True
             else:
                 last_reused_sid = sid
         cache_touch_insert(seg_id)                                  # 새로 만들어진 세그먼트는 방금 썼으니 캐시에 올라감
@@ -303,6 +335,18 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
             cache.add(seg_id)
             touch(seg_id)
 
+    def inherit_touch(seg_id, h):
+        # touch()와 달리 "지금 시점의 L + freq"로 새로 계산하지 않고, 형제가 갖고
+        # 있던 우선순위(h)를 그대로 물려받는다. 그래야 "방금 막 touch된 것"처럼
+        # 부당하게 유리해지지 않고, 부모 세그먼트가 마지막으로 touch됐을 때의
+        # 우선순위를 정확히 이어받는다.
+        nonlocal seq
+        evict_if_needed()
+        cache.add(seg_id)
+        seq += 1
+        current_priority[seg_id] = h
+        heapq.heappush(heap, (h, seq, seg_id))
+
     def _register(start, length):
         seg_id, removed_ids, trimmed = live.insert(start, length)
         for rid in removed_ids:
@@ -313,10 +357,12 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
         last_reused_sid = None
         for sid, l, is_new in trimmed:
             if is_new:
-                # 형제 조각(원래 번호 재사용 쪽)이 캐시에 있었으면 freq 이력을 그대로 물려받아 같이 캐시에 넣음
+                # 형제 조각(원래 번호 재사용 쪽)이 캐시에 있었으면 freq와 우선순위(h)를
+                # 그대로 물려받아 같이 캐시에 넣음 (갓 touch된 것처럼 유리하게 하지 않음)
                 if last_reused_sid is not None and last_reused_sid in cache:
                     id_to_freq[sid] = id_to_freq.get(last_reused_sid, 0)
-                    cache_touch_insert(sid)
+                    inherited_h = current_priority.get(last_reused_sid, L)
+                    inherit_touch(sid, inherited_h)
             else:
                 last_reused_sid = sid
         cache_touch_insert(seg_id)
@@ -541,12 +587,24 @@ def build_and_run_slru(events, capacity, group_size=GROUP_SIZE, protected_frac=0
         last_reused_sid = None
         for sid, l, is_new in trimmed:
             if is_new:
-                # 형제 조각이 protected/probationary 어디든 있었으면 이 새 조각도 캐시에 포함
-                # (touch()가 알아서 probationary에 새로 넣어줌)
-                if last_reused_sid is not None and (
-                    last_reused_sid in protected or last_reused_sid in probationary
-                ):
-                    touch(sid)
+                # 형제 조각이 protected/probationary 어디든 있었으면 이 새 조각도 캐시에
+                # 포함하되, touch()(=insert_new, 항상 probationary로 감)를 쓰지 않고
+                # 형제가 있던 바로 그 구역(protected면 protected)의 같은 위치에 끼워넣는다.
+                # touch()를 쓰면 형제가 protected여도 이 조각은 무조건 probationary부터
+                # 다시 시작해야 해서 부당하게 불리해진다.
+                if last_reused_sid is not None and last_reused_sid in protected:
+                    evict_if_needed()
+                    if last_reused_sid in protected:
+                        insert_after(protected, last_reused_sid, sid)
+                        demote_if_needed()
+                    else:
+                        probationary[sid] = True
+                elif last_reused_sid is not None and last_reused_sid in probationary:
+                    evict_if_needed()
+                    if last_reused_sid in probationary:
+                        insert_after(probationary, last_reused_sid, sid)
+                    else:
+                        probationary[sid] = True
             else:
                 last_reused_sid = sid
         insert_new(seg_id)
