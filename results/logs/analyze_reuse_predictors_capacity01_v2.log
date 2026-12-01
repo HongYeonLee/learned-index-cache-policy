@@ -1,0 +1,28 @@
+===== homes =====
+전체 이벤트: 17836701 (파싱 17.4초)
+유니크 페이지: 1684407, capacity(0.1%): 1684
+  전체 샘플: evictions=1083396, samples=500, rows=100445, 다시 안읽히는 비율=96.2%  (283s)
+  [전체 rows 기준 Spearman] age~dist=-0.021  length~dist=0.046  freq~dist=-0.298  age~length=-0.021
+  [피드백5: length~freq 직접 상관관계] 전체=-0.189  다시 읽히는 것만=-0.422  다시 안읽히는 것만(n=96654)=-0.133
+  [다시 읽히는 것만] age~dist=0.037  length~dist=-0.172  freq~dist=0.322
+  LRU victim보다 더 안전한 후보 비율: 전체 평균 2.6%  / victim이 실제로 다시 읽혔던 경우만(n=14) 92.5%
+
+===== proj_3 =====
+전체 이벤트: 2244644 (파싱 5.2초)
+유니크 페이지: 498141, capacity(0.1%): 498
+  전체 샘플: evictions=63455, samples=500, rows=100297, 다시 안읽히는 비율=42.7%  (28s)
+  [전체 rows 기준 Spearman] age~dist=-0.051  length~dist=-0.144  freq~dist=-0.292  age~length=0.017
+  [피드백5: length~freq 직접 상관관계] 전체=0.789  다시 읽히는 것만=0.904  다시 안읽히는 것만(n=42871)=0.529
+  [다시 읽히는 것만] age~dist=-0.028  length~dist=0.211  freq~dist=0.239
+  LRU victim보다 더 안전한 후보 비율: 전체 평균 43.0%  / victim이 실제로 다시 읽혔던 경우만(n=292) 73.6%
+
+===== hm_0 =====
+전체 이벤트: 3993316 (파싱 7.1초)
+유니크 페이지: 390447, capacity(0.1%): 390
+  전체 샘플: evictions=648278, samples=500, rows=100235, 다시 안읽히는 비율=69.9%  (57s)
+  [전체 rows 기준 Spearman] age~dist=-0.011  length~dist=-0.019  freq~dist=-0.445  age~length=-0.012
+  [피드백5: length~freq 직접 상관관계] 전체=0.098  다시 읽히는 것만=0.151  다시 안읽히는 것만(n=70075)=0.132
+  [다시 읽히는 것만] age~dist=0.117  length~dist=-0.086  freq~dist=0.039
+  LRU victim보다 더 안전한 후보 비율: 전체 평균 24.7%  / victim이 실제로 다시 읽혔던 경우만(n=157) 78.5%
+
+DONE

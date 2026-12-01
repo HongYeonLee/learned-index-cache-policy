@@ -214,6 +214,7 @@ def collect_features(events, capacity, group_size=GROUP_SIZE,
     # ---------- 샘플링된 eviction 순간들로부터 (age, length, freq, future_dist) 추출 ----------
     ages, lengths, freqs, dists = [], [], [], []
     ages_f, lengths_f, freqs_f, dists_f = [], [], [], []  # "다시 읽히는" 것만(finite dist)
+    lengths_nr, freqs_nr = [], []  # "다시 안 읽히는" 것만(never reused)
     victim_better_frac = []       # 전체: LRU가 고른 것보다 더 안전한 후보 비율
     victim_better_frac_costly = []  # victim이 실제로 다시 읽혔던 경우만
     n_never_reused = 0
@@ -242,6 +243,8 @@ def collect_features(events, capacity, group_size=GROUP_SIZE,
             n_total_rows += 1
             if never_reused:
                 n_never_reused += 1
+                lengths_nr.append(length)
+                freqs_nr.append(freq)
             else:
                 ages_f.append(age)
                 lengths_f.append(length)
@@ -273,6 +276,8 @@ def collect_features(events, capacity, group_size=GROUP_SIZE,
         # 직접 검증 - length와 freq 사이의 상관관계
         "spearman_length_freq": spearman(lengths, freqs),
         "spearman_length_freq_finite": spearman(lengths_f, freqs_f),
+        "spearman_length_freq_never_reused": spearman(lengths_nr, freqs_nr),
+        "n_never_reused_rows": len(lengths_nr),
         # 다시 읽히는 세그먼트들만 놓고 본 상관관계 (sentinel 값에 안 묻히게)
         "spearman_age_dist_finite": spearman(ages_f, dists_f),
         "spearman_length_dist_finite": spearman(lengths_f, dists_f),
@@ -316,7 +321,9 @@ if __name__ == "__main__":
               f"length~dist={stats['spearman_length_dist']:.3f}  freq~dist={stats['spearman_freq_dist']:.3f}  "
               f"age~length={stats['spearman_age_length']:.3f}", flush=True)
         print(f"  [피드백5: length~freq 직접 상관관계] 전체={stats['spearman_length_freq']:.3f}  "
-              f"다시 읽히는 것만={stats['spearman_length_freq_finite']:.3f}", flush=True)
+              f"다시 읽히는 것만={stats['spearman_length_freq_finite']:.3f}  "
+              f"다시 안읽히는 것만(n={stats['n_never_reused_rows']})={stats['spearman_length_freq_never_reused']:.3f}",
+              flush=True)
         print(f"  [다시 읽히는 것만] age~dist={stats['spearman_age_dist_finite']:.3f}  "
               f"length~dist={stats['spearman_length_dist_finite']:.3f}  "
               f"freq~dist={stats['spearman_freq_dist_finite']:.3f}", flush=True)
