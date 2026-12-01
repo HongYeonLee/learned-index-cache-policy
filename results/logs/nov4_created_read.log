@@ -1,0 +1,3 @@
+homes: created=6145984 ever_read=40714 (0.7%) never_read=6105270 (99.3%) read_requests_per_segment_lookup=76511 created_per_lookup=80.33 alive_at_end=109608
+proj_3: created=49543 ever_read=18209 (36.8%) never_read=31334 (63.2%) read_requests_per_segment_lookup=1380653 created_per_lookup=0.04 alive_at_end=10673
+hm_0: created=1024596 ever_read=102590 (10.0%) never_read=922006 (90.0%) read_requests_per_segment_lookup=777259 created_per_lookup=1.32 alive_at_end=55619

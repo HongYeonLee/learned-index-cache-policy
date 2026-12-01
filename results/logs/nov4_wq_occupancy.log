@@ -1,0 +1,3 @@
+homes cap=4542 hits=138729 qcap=454 | queue avg=1810 (39.8% of cache) max=4542 above_10%=99.4% of writes | evictions q=1228011 (99.3%) prob=9261 pro=0
+hm_0 cap=610 hits=899362 qcap=61 | queue avg=106 (17.4% of cache) max=604 above_10%=80.7% of writes | evictions q=683905 (81.7%) prob=153616 pro=0
+proj_3 cap=1533 hits=3684233 qcap=153 | queue avg=393 (25.6% of cache) max=1464 above_10%=94.9% of writes | evictions q=32254 (71.4%) prob=12900 pro=0

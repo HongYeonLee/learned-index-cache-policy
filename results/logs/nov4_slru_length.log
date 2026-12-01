@@ -1,0 +1,36 @@
+proj_3	cap=498	window=1	hits=3668228	total=3707252	ratio=0.9895	first_ratio=0.9717 check=OK
+proj_3	cap=498	window=4	hits=3668243	total=3707252	ratio=0.9895	first_ratio=0.9717
+proj_3	cap=498	window=16	hits=3668131	total=3707252	ratio=0.9894	first_ratio=0.9717
+proj_3	cap=498	window=64	hits=3668118	total=3707252	ratio=0.9894	first_ratio=0.9717
+proj_3	cap=498	window=128	hits=3667890	total=3707252	ratio=0.9894	first_ratio=0.9715
+proj_3	cap=498	window=256	hits=3665542	total=3707252	ratio=0.9887	first_ratio=0.9698
+proj_3	cap=1533	window=1	hits=3685375	total=3707252	ratio=0.9941	first_ratio=0.9842 check=OK
+proj_3	cap=1533	window=4	hits=3685384	total=3707252	ratio=0.9941	first_ratio=0.9842
+proj_3	cap=1533	window=16	hits=3685408	total=3707252	ratio=0.9941	first_ratio=0.9842
+proj_3	cap=1533	window=64	hits=3685040	total=3707252	ratio=0.9940	first_ratio=0.9839
+proj_3	cap=1533	window=128	hits=3684927	total=3707252	ratio=0.9940	first_ratio=0.9838
+proj_3	cap=1533	window=256	hits=3684854	total=3707252	ratio=0.9940	first_ratio=0.9838
+hm_0	cap=390	window=1	hits=889827	total=1088732	ratio=0.8173	first_ratio=0.7441 check=OK
+hm_0	cap=390	window=4	hits=889821	total=1088732	ratio=0.8173	first_ratio=0.7441
+hm_0	cap=390	window=16	hits=889400	total=1088732	ratio=0.8169	first_ratio=0.7435
+hm_0	cap=390	window=64	hits=886981	total=1088732	ratio=0.8147	first_ratio=0.7404
+hm_0	cap=390	window=128	hits=880510	total=1088732	ratio=0.8087	first_ratio=0.7321
+hm_0	cap=390	window=256	hits=811770	total=1088732	ratio=0.7456	first_ratio=0.6437
+hm_0	cap=610	window=1	hits=897977	total=1088732	ratio=0.8248	first_ratio=0.7546 check=OK
+hm_0	cap=610	window=4	hits=898013	total=1088732	ratio=0.8248	first_ratio=0.7546
+hm_0	cap=610	window=16	hits=897935	total=1088732	ratio=0.8248	first_ratio=0.7545
+hm_0	cap=610	window=64	hits=897118	total=1088732	ratio=0.8240	first_ratio=0.7535
+hm_0	cap=610	window=128	hits=895189	total=1088732	ratio=0.8222	first_ratio=0.7510
+hm_0	cap=610	window=256	hits=883137	total=1088732	ratio=0.8112	first_ratio=0.7355
+homes	cap=1684	window=1	hits=136009	total=180960	ratio=0.7516	first_ratio=0.4125 check=OK
+homes	cap=1684	window=4	hits=136009	total=180960	ratio=0.7516	first_ratio=0.4125
+homes	cap=1684	window=16	hits=136007	total=180960	ratio=0.7516	first_ratio=0.4125
+homes	cap=1684	window=64	hits=135999	total=180960	ratio=0.7515	first_ratio=0.4124
+homes	cap=1684	window=128	hits=136026	total=180960	ratio=0.7517	first_ratio=0.4127
+homes	cap=1684	window=256	hits=136028	total=180960	ratio=0.7517	first_ratio=0.4127
+homes	cap=4542	window=1	hits=137451	total=180960	ratio=0.7596	first_ratio=0.4313 check=OK
+homes	cap=4542	window=4	hits=137450	total=180960	ratio=0.7596	first_ratio=0.4313
+homes	cap=4542	window=16	hits=137452	total=180960	ratio=0.7596	first_ratio=0.4313
+homes	cap=4542	window=64	hits=137454	total=180960	ratio=0.7596	first_ratio=0.4314
+homes	cap=4542	window=128	hits=137496	total=180960	ratio=0.7598	first_ratio=0.4319
+homes	cap=4542	window=256	hits=137541	total=180960	ratio=0.7601	first_ratio=0.4325

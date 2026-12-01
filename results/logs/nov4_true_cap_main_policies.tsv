@@ -1,0 +1,12 @@
+proj_3	base	LRU	cap=1533	ratio=0.9941	hits=3685337	total=3707252	miss=21915	first=1380653	first_hit=1358738	first_ratio=0.9841	buffered=0
+proj_3	base	LFU	cap=1533	ratio=0.9932	hits=3682098	total=3707252	miss=25154	first=1380653	first_hit=1355499	first_ratio=0.9818	buffered=0
+proj_3	base	SLRU	cap=1533	ratio=0.9941	hits=3685375	total=3707252	miss=21877	first=1380653	first_hit=1358776	first_ratio=0.9842	buffered=0
+proj_3	base	Oracle	cap=1533	ratio=0.9975	hits=3698153	total=3707252	miss=9099	first=1380653	first_hit=1371554	first_ratio=0.9934	buffered=0
+hm_0	base	LRU	cap=610	ratio=0.8191	hits=891745	total=1088732	miss=196987	first=777259	first_hit=580272	first_ratio=0.7466	buffered=0
+hm_0	base	LFU	cap=610	ratio=0.8215	hits=894379	total=1088732	miss=194353	first=777259	first_hit=582906	first_ratio=0.7500	buffered=0
+hm_0	base	SLRU	cap=610	ratio=0.8248	hits=897977	total=1088732	miss=190755	first=777259	first_hit=586504	first_ratio=0.7546	buffered=0
+hm_0	base	Oracle	cap=610	ratio=0.8740	hits=951578	total=1088732	miss=137154	first=777259	first_hit=640105	first_ratio=0.8235	buffered=0
+homes	base	LRU	cap=4542	ratio=0.7544	hits=136525	total=180960	miss=44435	first=76511	first_hit=32076	first_ratio=0.4192	buffered=0
+homes	base	LFU	cap=4542	ratio=0.7562	hits=136851	total=180960	miss=44109	first=76511	first_hit=32402	first_ratio=0.4235	buffered=0
+homes	base	SLRU	cap=4542	ratio=0.7596	hits=137451	total=180960	miss=43509	first=76511	first_hit=33002	first_ratio=0.4313	buffered=0
+homes	base	Oracle	cap=4542	ratio=0.8985	hits=162585	total=180960	miss=18375	first=76511	first_hit=58136	first_ratio=0.7598	buffered=0

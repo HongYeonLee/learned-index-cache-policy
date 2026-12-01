@@ -1,0 +1,36 @@
+[proj_3 published_cap] cap=498 LRU hits=3667681 total=3707252 ratio=0.9893 evictions=64289 rows=100272 never_reused=43.5%
+  ALL    age~dist=-0.082 freq~dist=-0.274 pagefreq~dist=-0.264 length~dist=-0.127 length~freq=+0.460 length~pagefreq=+0.479
+  REUSED age~dist=-0.053 freq~dist=+0.073 length~dist=+0.223 length~freq=+0.610
+  AUC(will be re-read) pooled young=0.458 freq=0.677 length=0.629 | within-snapshot young=0.445 freq=0.619 length=0.580 (0.5=no signal)
+  P(re-read) by length: L[0,1) n=6705 P=44.9% | L[1,4) n=49156 P=48.4% | L[4,16) n=13264 P=54.8% | L[16,64) n=11777 P=57.2% | L[64,inf) n=19370 P=81.7%
+  P(re-read) by freq:   F[0,1) n=49609 P=44.3% | F[1,2) n=10272 P=43.3% | F[2,4) n=8208 P=50.5% | F[4,16) n=9987 P=67.7% | F[16,inf) n=22196 P=87.1%
+[proj_3 true_0.1pct] cap=1533 LRU hits=3685337 total=3707252 ratio=0.9941 evictions=36515 rows=100450 never_reused=42.4%
+  ALL    age~dist=-0.069 freq~dist=-0.203 pagefreq~dist=-0.196 length~dist=-0.006 length~freq=+0.349 length~pagefreq=+0.371
+  REUSED age~dist=-0.001 freq~dist=-0.032 length~dist=+0.157 length~freq=+0.463
+  AUC(will be re-read) pooled young=0.455 freq=0.613 length=0.540 | within-snapshot young=0.440 freq=0.614 length=0.540 (0.5=no signal)
+  P(re-read) by length: L[0,1) n=8590 P=49.9% | L[1,4) n=44273 P=57.8% | L[4,16) n=14582 P=52.0% | L[16,64) n=13940 P=49.5% | L[64,inf) n=19065 P=70.6%
+  P(re-read) by freq:   F[0,1) n=55007 P=49.2% | F[1,2) n=8560 P=54.5% | F[2,4) n=7269 P=58.7% | F[4,16) n=11028 P=68.1% | F[16,inf) n=18586 P=77.1%
+[hm_0 published_cap] cap=390 LRU hits=884077 total=1088732 ratio=0.8120 evictions=652134 rows=100234 never_reused=69.8%
+  ALL    age~dist=-0.016 freq~dist=-0.471 pagefreq~dist=-0.467 length~dist=-0.367 length~freq=+0.308 length~pagefreq=+0.312
+  REUSED age~dist=+0.106 freq~dist=-0.198 length~dist=-0.333 length~freq=+0.151
+  AUC(will be re-read) pooled young=0.482 freq=0.726 length=0.695 | within-snapshot young=0.472 freq=0.693 length=0.648 (0.5=no signal)
+  P(re-read) by length: L[0,1) n=53184 P=18.0% | L[1,4) n=15333 P=24.2% | L[4,16) n=23094 P=53.5% | L[16,64) n=6020 P=56.3% | L[64,inf) n=2603 P=46.3%
+  P(re-read) by freq:   F[0,1) n=72146 P=17.5% | F[1,2) n=7253 P=46.4% | F[2,4) n=5240 P=62.5% | F[4,16) n=10126 P=70.4% | F[16,inf) n=5469 P=70.5%
+[hm_0 true_0.1pct] cap=610 LRU hits=891745 total=1088732 ratio=0.8191 evictions=591370 rows=100330 never_reused=70.2%
+  ALL    age~dist=-0.022 freq~dist=-0.456 pagefreq~dist=-0.452 length~dist=-0.353 length~freq=+0.345 length~pagefreq=+0.348
+  REUSED age~dist=+0.082 freq~dist=-0.215 length~dist=-0.399 length~freq=+0.231
+  AUC(will be re-read) pooled young=0.480 freq=0.715 length=0.684 | within-snapshot young=0.467 freq=0.682 length=0.649 (0.5=no signal)
+  P(re-read) by length: L[0,1) n=52818 P=18.4% | L[1,4) n=15326 P=23.9% | L[4,16) n=23224 P=51.9% | L[16,64) n=6160 P=54.9% | L[64,inf) n=2802 P=40.8%
+  P(re-read) by freq:   F[0,1) n=73707 P=18.0% | F[1,2) n=7308 P=49.9% | F[2,4) n=5162 P=62.6% | F[4,16) n=9705 P=69.6% | F[16,inf) n=4448 P=68.3%
+[homes published_cap] cap=1684 LRU hits=135316 total=180960 ratio=0.7478 evictions=1089196 rows=100445 never_reused=96.3%
+  ALL    age~dist=-0.023 freq~dist=-0.091 pagefreq~dist=-0.091 length~dist=-0.005 length~freq=-0.015 length~pagefreq=-0.014
+  REUSED age~dist=+0.093 freq~dist=-0.023 length~dist=-0.021 length~freq=+0.287
+  AUC(will be re-read) pooled young=0.465 freq=0.540 length=0.507 | within-snapshot young=0.453 freq=0.546 length=0.497 (0.5=no signal)
+  P(re-read) by length: L[0,1) n=69709 P=3.5% | L[1,4) n=15368 P=5.7% | L[4,16) n=8839 P=2.8% | L[16,64) n=4931 P=1.1% | L[64,inf) n=1598 P=6.0%
+  P(re-read) by freq:   F[0,1) n=97553 P=3.4% | F[1,2) n=2241 P=9.6% | F[2,4) n=390 P=15.4% | F[4,16) n=215 P=41.9% | F[16,inf) n=46 P=58.7%
+[homes true_0.1pct] cap=4542 LRU hits=136525 total=180960 ratio=0.7544 evictions=803997 rows=100476 never_reused=95.7%
+  ALL    age~dist=-0.050 freq~dist=-0.061 pagefreq~dist=-0.060 length~dist=+0.032 length~freq=-0.039 length~pagefreq=-0.039
+  REUSED age~dist=+0.049 freq~dist=+0.039 length~dist=-0.048 length~freq=+0.136
+  AUC(will be re-read) pooled young=0.429 freq=0.524 length=0.461 | within-snapshot young=0.435 freq=0.551 length=0.444 (0.5=no signal)
+  P(re-read) by length: L[0,1) n=64076 P=4.5% | L[1,4) n=15339 P=6.3% | L[4,16) n=12023 P=2.8% | L[16,64) n=7081 P=1.1% | L[64,inf) n=1957 P=1.8%
+  P(re-read) by freq:   F[0,1) n=97738 P=4.1% | F[1,2) n=2091 P=7.6% | F[2,4) n=381 P=16.8% | F[4,16) n=210 P=33.3% | F[16,inf) n=56 P=44.6%

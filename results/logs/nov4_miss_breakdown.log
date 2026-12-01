@@ -1,0 +1,9 @@
+homes cap=4542 LRU: lookups=76511 | 처음읽기 total=41969 hit=835 miss=41134 | 다시읽기 total=34542 hit=31241 miss=3301 | first_ratio=0.4192
+homes cap=4542 WQ-SLRU(10%): lookups=76511 | 처음읽기 total=41969 hit=428 miss=41541 | 다시읽기 total=34542 hit=33852 miss=690 | first_ratio=0.4480
+homes cap=4542 Oracle: lookups=76511 | 처음읽기 total=41969 hit=24571 miss=17398 | 다시읽기 total=34542 hit=33565 miss=977 | first_ratio=0.7598
+hm_0 cap=610 LRU: lookups=777259 | 처음읽기 total=104016 hit=16406 miss=87610 | 다시읽기 total=673243 hit=563866 miss=109377 | first_ratio=0.7466
+hm_0 cap=610 WQ-SLRU(10%): lookups=777259 | 처음읽기 total=104016 hit=11741 miss=92275 | 다시읽기 total=673243 hit=576148 miss=97095 | first_ratio=0.7564
+hm_0 cap=610 Oracle: lookups=777259 | 처음읽기 total=104016 hit=33570 miss=70446 | 다시읽기 total=673243 hit=606535 miss=66708 | first_ratio=0.8235
+proj_3 cap=1533 LRU: lookups=1380653 | 처음읽기 total=18655 hit=7869 miss=10786 | 다시읽기 total=1361998 hit=1350869 miss=11129 | first_ratio=0.9841
+proj_3 cap=1533 WQ-SLRU(10%): lookups=1380653 | 처음읽기 total=18655 hit=3671 miss=14984 | 다시읽기 total=1361998 hit=1353963 miss=8035 | first_ratio=0.9833
+proj_3 cap=1533 Oracle: lookups=1380653 | 처음읽기 total=18655 hit=13926 miss=4729 | 다시읽기 total=1361998 hit=1357628 miss=4370 | first_ratio=0.9934

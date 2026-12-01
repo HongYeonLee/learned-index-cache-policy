@@ -1,0 +1,10 @@
+proj_3 cap=498 window=1 (0.2% of cache) ratio=0.9893
+proj_3 cap=498 window=16 (3.2% of cache) ratio=0.9893
+proj_3 cap=498 window=64 (12.9% of cache) ratio=0.9894
+proj_3 cap=498 window=249 (50.0% of cache) ratio=0.9890
+proj_3 cap=498 window=498 (100.0% of cache) ratio=0.9736
+hm_0 cap=390 window=1 (0.3% of cache) ratio=0.8120
+hm_0 cap=390 window=16 (4.1% of cache) ratio=0.8119
+hm_0 cap=390 window=64 (16.4% of cache) ratio=0.8107
+hm_0 cap=390 window=195 (50.0% of cache) ratio=0.8042
+hm_0 cap=390 window=390 (100.0% of cache) ratio=0.6538

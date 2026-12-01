@@ -1,0 +1,42 @@
+proj_3	cap=498	LRU	hits=3667681	total=3707252	ratio=0.9893	first_ratio=0.9713	max_size=498 check=OK
+proj_3	cap=498	WriteQ-LRU	hits=3668047	total=3707252	ratio=0.9894	first_ratio=0.9716	max_size=498
+proj_3	cap=498	S3-FIFO(t=1)	hits=3668565	total=3707252	ratio=0.9896	first_ratio=0.9720	max_size=498
+proj_3	cap=498	S3-FIFO(t=2)	hits=3668130	total=3707252	ratio=0.9894	first_ratio=0.9717	max_size=498
+proj_3	cap=498	ARC	hits=3667887	total=3707252	ratio=0.9894	first_ratio=0.9715	max_size=498
+proj_3	cap=498	W-TinyLFU	hits=3656598	total=3707252	ratio=0.9863	first_ratio=0.9633	max_size=498
+proj_3	cap=498	LearnedLenFreq	hits=3667527	total=3707252	ratio=0.9893	first_ratio=0.9712	max_size=498
+proj_3	cap=1533	LRU	hits=3685337	total=3707252	ratio=0.9941	first_ratio=0.9841	max_size=1533 check=OK
+proj_3	cap=1533	WriteQ-LRU	hits=3683348	total=3707252	ratio=0.9936	first_ratio=0.9827	max_size=1533
+proj_3	cap=1533	S3-FIFO(t=1)	hits=3684464	total=3707252	ratio=0.9939	first_ratio=0.9835	max_size=1533
+proj_3	cap=1533	S3-FIFO(t=2)	hits=3685170	total=3707252	ratio=0.9940	first_ratio=0.9840	max_size=1533
+proj_3	cap=1533	ARC	hits=3684529	total=3707252	ratio=0.9939	first_ratio=0.9835	max_size=1533
+proj_3	cap=1533	W-TinyLFU	hits=3673255	total=3707252	ratio=0.9908	first_ratio=0.9754	max_size=1533
+proj_3	cap=1533	LearnedLenFreq	hits=3685288	total=3707252	ratio=0.9941	first_ratio=0.9841	max_size=1533
+hm_0	cap=390	LRU	hits=884077	total=1088732	ratio=0.8120	first_ratio=0.7367	max_size=390 check=OK
+hm_0	cap=390	WriteQ-LRU	hits=888831	total=1088732	ratio=0.8164	first_ratio=0.7428	max_size=390
+hm_0	cap=390	S3-FIFO(t=1)	hits=883653	total=1088732	ratio=0.8116	first_ratio=0.7362	max_size=390
+hm_0	cap=390	S3-FIFO(t=2)	hits=879309	total=1088732	ratio=0.8076	first_ratio=0.7306	max_size=390
+hm_0	cap=390	ARC	hits=890014	total=1088732	ratio=0.8175	first_ratio=0.7443	max_size=390
+hm_0	cap=390	W-TinyLFU	hits=819723	total=1088732	ratio=0.7529	first_ratio=0.6539	max_size=390
+hm_0	cap=390	LearnedLenFreq	hits=884459	total=1088732	ratio=0.8124	first_ratio=0.7372	max_size=390
+hm_0	cap=610	LRU	hits=891745	total=1088732	ratio=0.8191	first_ratio=0.7466	max_size=610 check=OK
+hm_0	cap=610	WriteQ-LRU	hits=899301	total=1088732	ratio=0.8260	first_ratio=0.7563	max_size=610
+hm_0	cap=610	S3-FIFO(t=1)	hits=893672	total=1088732	ratio=0.8208	first_ratio=0.7490	max_size=610
+hm_0	cap=610	S3-FIFO(t=2)	hits=889651	total=1088732	ratio=0.8171	first_ratio=0.7439	max_size=610
+hm_0	cap=610	ARC	hits=897790	total=1088732	ratio=0.8246	first_ratio=0.7543	max_size=610
+hm_0	cap=610	W-TinyLFU	hits=839613	total=1088732	ratio=0.7712	first_ratio=0.6795	max_size=610
+hm_0	cap=610	LearnedLenFreq	hits=892736	total=1088732	ratio=0.8200	first_ratio=0.7478	max_size=610
+homes	cap=1684	LRU	hits=135316	total=180960	ratio=0.7478	first_ratio=0.4034	max_size=1684 check=OK
+homes	cap=1684	WriteQ-LRU	hits=136286	total=180960	ratio=0.7531	first_ratio=0.4161	max_size=1684
+homes	cap=1684	S3-FIFO(t=1)	hits=136148	total=180960	ratio=0.7524	first_ratio=0.4143	max_size=1684
+homes	cap=1684	S3-FIFO(t=2)	hits=135797	total=180960	ratio=0.7504	first_ratio=0.4097	max_size=1684
+homes	cap=1684	ARC	hits=136179	total=180960	ratio=0.7525	first_ratio=0.4147	max_size=1684
+homes	cap=1684	W-TinyLFU	hits=134386	total=180960	ratio=0.7426	first_ratio=0.3913	max_size=1684
+homes	cap=1684	LearnedLenFreq	hits=135380	total=180960	ratio=0.7481	first_ratio=0.4043	max_size=1684
+homes	cap=4542	LRU	hits=136525	total=180960	ratio=0.7544	first_ratio=0.4192	max_size=4542 check=OK
+homes	cap=4542	WriteQ-LRU	hits=138561	total=180960	ratio=0.7657	first_ratio=0.4458	max_size=4542
+homes	cap=4542	S3-FIFO(t=1)	hits=137498	total=180960	ratio=0.7598	first_ratio=0.4320	max_size=4542
+homes	cap=4542	S3-FIFO(t=2)	hits=137147	total=180960	ratio=0.7579	first_ratio=0.4274	max_size=4542
+homes	cap=4542	ARC	hits=137410	total=180960	ratio=0.7593	first_ratio=0.4308	max_size=4542
+homes	cap=4542	W-TinyLFU	hits=137824	total=180960	ratio=0.7616	first_ratio=0.4362	max_size=4542
+homes	cap=4542	LearnedLenFreq	hits=136590	total=180960	ratio=0.7548	first_ratio=0.4201	max_size=4542

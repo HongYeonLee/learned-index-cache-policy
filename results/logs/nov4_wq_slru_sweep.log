@@ -1,0 +1,60 @@
+proj_3	cap=498	WQ-LRU(5%)	hits=3668096	total=3707252	ratio=0.9894	first_ratio=0.9716
+proj_3	cap=498	WQ-LRU(10%)	hits=3668047	total=3707252	ratio=0.9894	first_ratio=0.9716 check=OK
+proj_3	cap=498	WQ-LRU(20%)	hits=3668136	total=3707252	ratio=0.9894	first_ratio=0.9717
+proj_3	cap=498	WQ-LRU(30%)	hits=3667883	total=3707252	ratio=0.9894	first_ratio=0.9715
+proj_3	cap=498	WQ-LRU(50%)	hits=3667765	total=3707252	ratio=0.9893	first_ratio=0.9714
+proj_3	cap=498	WQ-SLRU(5%)	hits=3667702	total=3707252	ratio=0.9893	first_ratio=0.9714
+proj_3	cap=498	WQ-SLRU(10%)	hits=3667684	total=3707252	ratio=0.9893	first_ratio=0.9713
+proj_3	cap=498	WQ-SLRU(20%)	hits=3667601	total=3707252	ratio=0.9893	first_ratio=0.9713
+proj_3	cap=498	WQ-SLRU(30%)	hits=3667594	total=3707252	ratio=0.9893	first_ratio=0.9713
+proj_3	cap=498	WQ-SLRU(50%)	hits=3667451	total=3707252	ratio=0.9893	first_ratio=0.9712
+proj_3	cap=1533	WQ-LRU(5%)	hits=3684931	total=3707252	ratio=0.9940	first_ratio=0.9838
+proj_3	cap=1533	WQ-LRU(10%)	hits=3683348	total=3707252	ratio=0.9936	first_ratio=0.9827 check=OK
+proj_3	cap=1533	WQ-LRU(20%)	hits=3683981	total=3707252	ratio=0.9937	first_ratio=0.9831
+proj_3	cap=1533	WQ-LRU(30%)	hits=3684416	total=3707252	ratio=0.9938	first_ratio=0.9835
+proj_3	cap=1533	WQ-LRU(50%)	hits=3685637	total=3707252	ratio=0.9942	first_ratio=0.9843
+proj_3	cap=1533	WQ-SLRU(5%)	hits=3684739	total=3707252	ratio=0.9939	first_ratio=0.9837
+proj_3	cap=1533	WQ-SLRU(10%)	hits=3684233	total=3707252	ratio=0.9938	first_ratio=0.9833
+proj_3	cap=1533	WQ-SLRU(20%)	hits=3684180	total=3707252	ratio=0.9938	first_ratio=0.9833
+proj_3	cap=1533	WQ-SLRU(30%)	hits=3684152	total=3707252	ratio=0.9938	first_ratio=0.9833
+proj_3	cap=1533	WQ-SLRU(50%)	hits=3685251	total=3707252	ratio=0.9941	first_ratio=0.9841
+hm_0	cap=390	WQ-LRU(5%)	hits=889314	total=1088732	ratio=0.8168	first_ratio=0.7434
+hm_0	cap=390	WQ-LRU(10%)	hits=888831	total=1088732	ratio=0.8164	first_ratio=0.7428 check=OK
+hm_0	cap=390	WQ-LRU(20%)	hits=889126	total=1088732	ratio=0.8167	first_ratio=0.7432
+hm_0	cap=390	WQ-LRU(30%)	hits=887845	total=1088732	ratio=0.8155	first_ratio=0.7415
+hm_0	cap=390	WQ-LRU(50%)	hits=882637	total=1088732	ratio=0.8107	first_ratio=0.7348
+hm_0	cap=390	WQ-SLRU(5%)	hits=890002	total=1088732	ratio=0.8175	first_ratio=0.7443
+hm_0	cap=390	WQ-SLRU(10%)	hits=889633	total=1088732	ratio=0.8171	first_ratio=0.7438
+hm_0	cap=390	WQ-SLRU(20%)	hits=890043	total=1088732	ratio=0.8175	first_ratio=0.7444
+hm_0	cap=390	WQ-SLRU(30%)	hits=888728	total=1088732	ratio=0.8163	first_ratio=0.7427
+hm_0	cap=390	WQ-SLRU(50%)	hits=883252	total=1088732	ratio=0.8113	first_ratio=0.7356
+hm_0	cap=610	WQ-LRU(5%)	hits=898540	total=1088732	ratio=0.8253	first_ratio=0.7553
+hm_0	cap=610	WQ-LRU(10%)	hits=899301	total=1088732	ratio=0.8260	first_ratio=0.7563 check=OK
+hm_0	cap=610	WQ-LRU(20%)	hits=899409	total=1088732	ratio=0.8261	first_ratio=0.7564
+hm_0	cap=610	WQ-LRU(30%)	hits=897841	total=1088732	ratio=0.8247	first_ratio=0.7544
+hm_0	cap=610	WQ-LRU(50%)	hits=891932	total=1088732	ratio=0.8192	first_ratio=0.7468
+hm_0	cap=610	WQ-SLRU(5%)	hits=898370	total=1088732	ratio=0.8252	first_ratio=0.7551
+hm_0	cap=610	WQ-SLRU(10%)	hits=899362	total=1088732	ratio=0.8261	first_ratio=0.7564
+hm_0	cap=610	WQ-SLRU(20%)	hits=899505	total=1088732	ratio=0.8262	first_ratio=0.7565
+hm_0	cap=610	WQ-SLRU(30%)	hits=898191	total=1088732	ratio=0.8250	first_ratio=0.7549
+hm_0	cap=610	WQ-SLRU(50%)	hits=892931	total=1088732	ratio=0.8202	first_ratio=0.7481
+homes	cap=1684	WQ-LRU(5%)	hits=136332	total=180960	ratio=0.7534	first_ratio=0.4167
+homes	cap=1684	WQ-LRU(10%)	hits=136286	total=180960	ratio=0.7531	first_ratio=0.4161 check=OK
+homes	cap=1684	WQ-LRU(20%)	hits=136175	total=180960	ratio=0.7525	first_ratio=0.4147
+homes	cap=1684	WQ-LRU(30%)	hits=136034	total=180960	ratio=0.7517	first_ratio=0.4128
+homes	cap=1684	WQ-LRU(50%)	hits=135783	total=180960	ratio=0.7503	first_ratio=0.4095
+homes	cap=1684	WQ-SLRU(5%)	hits=136901	total=180960	ratio=0.7565	first_ratio=0.4241
+homes	cap=1684	WQ-SLRU(10%)	hits=136846	total=180960	ratio=0.7562	first_ratio=0.4234
+homes	cap=1684	WQ-SLRU(20%)	hits=136684	total=180960	ratio=0.7553	first_ratio=0.4213
+homes	cap=1684	WQ-SLRU(30%)	hits=136380	total=180960	ratio=0.7536	first_ratio=0.4173
+homes	cap=1684	WQ-SLRU(50%)	hits=135697	total=180960	ratio=0.7499	first_ratio=0.4084
+homes	cap=4542	WQ-LRU(5%)	hits=138562	total=180960	ratio=0.7657	first_ratio=0.4459
+homes	cap=4542	WQ-LRU(10%)	hits=138561	total=180960	ratio=0.7657	first_ratio=0.4458 check=OK
+homes	cap=4542	WQ-LRU(20%)	hits=138529	total=180960	ratio=0.7655	first_ratio=0.4454
+homes	cap=4542	WQ-LRU(30%)	hits=138195	total=180960	ratio=0.7637	first_ratio=0.4411
+homes	cap=4542	WQ-LRU(50%)	hits=137406	total=180960	ratio=0.7593	first_ratio=0.4307
+homes	cap=4542	WQ-SLRU(5%)	hits=138747	total=180960	ratio=0.7667	first_ratio=0.4483
+homes	cap=4542	WQ-SLRU(10%)	hits=138729	total=180960	ratio=0.7666	first_ratio=0.4480
+homes	cap=4542	WQ-SLRU(20%)	hits=138571	total=180960	ratio=0.7658	first_ratio=0.4460
+homes	cap=4542	WQ-SLRU(30%)	hits=138363	total=180960	ratio=0.7646	first_ratio=0.4433
+homes	cap=4542	WQ-SLRU(50%)	hits=137770	total=180960	ratio=0.7613	first_ratio=0.4355
