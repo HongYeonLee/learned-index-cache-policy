@@ -1,0 +1,6 @@
+이벤트: 2244644 (파싱 3.1초)
+유니크 페이지: 498141, capacity: 1
+LRU   : raw_hit= 3496128 cross_event_hit= 1169529 total= 3707252 | raw_ratio=0.9431 | cross_event_ratio=0.3155  (9s)
+LFU   : raw_hit= 3496128 cross_event_hit= 1169529 total= 3707252 | raw_ratio=0.9431 | cross_event_ratio=0.3155  (12s)
+Oracle: raw_hit= 3496128 cross_event_hit= 1169529 total= 3707252 | raw_ratio=0.9431 | cross_event_ratio=0.3155  (22s)
+DONE
