@@ -1,0 +1,9 @@
+homes	events=17836701	read_req=4.1%	read_pages=19.2%	unique_pages=4542687	cap0.1%=4542
+proj_3	events=2244644	read_req=94.8%	read_pages=89.6%	unique_pages=1533213	cap0.1%=1533
+hm_0	events=3993316	read_req=35.5%	read_pages=32.7%	unique_pages=610404	cap0.1%=610
+hm_1	events=609311	read_req=95.3%	read_pages=93.8%	unique_pages=51903	cap0.1%=51
+mds_0	events=1211034	read_req=11.9%	read_pages=29.6%	unique_pages=818174	cap0.1%=818
+mds_1	events=1637711	read_req=92.9%	read_pages=97.9%	unique_pages=22118328	cap0.1%=22118
+prn_0	events=5585886	read_req=10.8%	read_pages=19.8%	unique_pages=3886547	cap0.1%=3886
+prn_1	events=11233411	read_req=75.3%	read_pages=85.5%	unique_pages=21209710	cap0.1%=21209
+prxy_0	events=12518968	read_req=3.1%	read_pages=3.6%	unique_pages=230657	cap0.1%=230
