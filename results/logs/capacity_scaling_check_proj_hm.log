@@ -1,0 +1,9 @@
+===== proj_3 ===== unique_pages=498141
+  capacity=     1 (1(최소)) | LRU=0.9431 | Oracle=0.9431
+  capacity=   498 (0.1%) | LRU=0.9893 | Oracle=0.9940
+  capacity=  4981 (1.0%) | LRU=0.9987 | Oracle=0.9997
+===== hm_0 ===== unique_pages=390447
+  capacity=     1 (1(최소)) | LRU=0.6204 | Oracle=0.6204
+  capacity=   390 (0.1%) | LRU=0.8120 | Oracle=0.8616
+  capacity=  3904 (1.0%) | LRU=0.8602 | Oracle=0.9521
+DONE

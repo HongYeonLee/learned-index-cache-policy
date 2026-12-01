@@ -1,0 +1,3 @@
+1.00% | NoLI 0.0096 | LRU 0.5146 | LFU 0.5217 | SLRU 0.5283 | Oracle 0.9799 | SLRU vs LRU +2.7% | SLRU vs LFU +1.3%
+3.00% | NoLI 0.0263 | LRU 0.8235 | LFU 0.8313 | SLRU 0.8313 | Oracle 0.9799 | SLRU vs LRU +0.9% | SLRU vs LFU -0.0%
+DONE

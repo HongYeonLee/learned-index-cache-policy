@@ -1,0 +1,8 @@
+unique_pages 1684407
+capacity=     1 (0.000%) | LRU=0.6809 | Oracle=0.6809
+capacity=    10 (0.001%) | LRU=0.7219 | Oracle=0.7403
+capacity=   100 (0.006%) | LRU=0.7355 | Oracle=0.7589
+capacity=  1684 (0.100%) | LRU=0.7478 | Oracle=0.8239
+capacity= 16844 (1.000%) | LRU=0.7860 | Oracle=0.9991
+capacity= 50532 (3.000%) | LRU=0.9283 | Oracle=0.9997
+DONE
