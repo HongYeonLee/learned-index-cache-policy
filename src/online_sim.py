@@ -265,34 +265,48 @@ def build_and_run_window(events, capacity, window, group_size=GROUP_SIZE):
             cache.pop(rid, None)
             id_to_length.pop(rid, None)
         id_to_length[seg_id] = length
-        for sid, l, _is_new in trimmed:
+        last_reused_sid = None
+        for sid, l, is_new in trimmed:
             id_to_length[sid] = l
+            if is_new:
+                # 형제 조각이 캐시에 있으면 같은 recency 위치로 함께 유지 (build_and_run과 동일)
+                if last_reused_sid is not None and last_reused_sid in cache:
+                    evict_if_needed()
+                    if last_reused_sid in cache:
+                        insert_after(cache, last_reused_sid, sid)
+                    else:
+                        cache[sid] = True
+            else:
+                last_reused_sid = sid
         cache_touch_insert(seg_id)
 
     for ts, lba, size, rw in events:
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            write_buffer.append(page)
+            for page in range(start_page, end_page + 1):
+                write_buffer.append(page)
             if len(write_buffer) >= group_size:
                 flush_buffer()
         else:  # R
-            seg_id = live.find(page)
-            if seg_id is None:
-                continue
-            read_total += 1
-            if seg_id is not None and seg_id in cache:
-                read_hits += 1
-                cache.move_to_end(seg_id)
-            elif seg_id is not None:
-                evict_if_needed()
-                cache[seg_id] = True
+            for page in range(start_page, end_page + 1):
+                seg_id = live.find(page)
+                if seg_id is None:
+                    continue
+                read_total += 1
+                if seg_id in cache:
+                    read_hits += 1
+                    cache.move_to_end(seg_id)
+                else:
+                    evict_if_needed()
+                    cache[seg_id] = True
 
     flush_buffer()
     return read_hits, read_total
 
 
 def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
-    """순수 LFU(+aging) 버전. length 가중치 없이 H(x) = L + freq(x)만 사용.
+    """순수 LFU(+aging) 버전. length 가중치 없이 H(x) = aging + freq(x)만 사용.
     build_and_run_freq_length과 비교해서 "length를 곱해서 얻는 순수 효과"를
     분리해서 보기 위한 대조군."""
     live = LiveSegmentIndex()
@@ -302,19 +316,19 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
     id_to_freq = {}
     current_priority = {}
     heap = []
-    L = 0
+    aging = 0
     seq = 0
 
     read_hits = 0
     read_total = 0
 
     def evict_if_needed():
-        nonlocal L
+        nonlocal aging
         if len(cache) >= capacity:
             while heap:
                 h, s, sid = heapq.heappop(heap)
                 if sid in cache and current_priority.get(sid) == h:
-                    L = h
+                    aging = h
                     cache.discard(sid)
                     current_priority.pop(sid, None)
                     break
@@ -322,7 +336,7 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
     def touch(seg_id):
         nonlocal seq
         freq = id_to_freq.get(seg_id, 0)
-        h = L + freq
+        h = aging + freq
         seq += 1
         current_priority[seg_id] = h
         heapq.heappush(heap, (h, seq, seg_id))
@@ -336,7 +350,7 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
             touch(seg_id)
 
     def inherit_touch(seg_id, h):
-        # touch()와 달리 "지금 시점의 L + freq"로 새로 계산하지 않고, 형제가 갖고
+        # touch()와 달리 "지금 시점의 aging + freq"로 새로 계산하지 않고, 형제가 갖고
         # 있던 우선순위(h)를 그대로 물려받는다. 그래야 "방금 막 touch된 것"처럼
         # 부당하게 유리해지지 않고, 부모 세그먼트가 마지막으로 touch됐을 때의
         # 우선순위를 정확히 이어받는다.
@@ -361,7 +375,7 @@ def build_and_run_lfu(events, capacity, group_size=GROUP_SIZE):
                 # 그대로 물려받아 같이 캐시에 넣음 (갓 touch된 것처럼 유리하게 하지 않음)
                 if last_reused_sid is not None and last_reused_sid in cache:
                     id_to_freq[sid] = id_to_freq.get(last_reused_sid, 0)
-                    inherited_h = current_priority.get(last_reused_sid, L)
+                    inherited_h = current_priority.get(last_reused_sid, aging)
                     inherit_touch(sid, inherited_h)
             else:
                 last_reused_sid = sid
@@ -416,7 +430,7 @@ def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=5
     빈도가 미래 빈도로도 이어져야 함")을 반영해서, freq를 "최근 window개
     이벤트 안에서의 접근 횟수"로 바꿔봄 - 오래된 인기는 잊어버리는 방식.
 
-    H(x) = L + windowed_freq(x)
+    H(x) = aging + windowed_freq(x)
     windowed_freq(x, idx) = 최근 window개 이벤트 안에서 x가 read로 맞은 횟수
     (segment별로 최근 접근 인덱스를 deque에 쌓아두고, window 밖으로 나간
     옛 기록은 조회할 때마다 lazy하게 앞에서 잘라냄)
@@ -431,7 +445,7 @@ def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=5
     read_history = {}  # seg_id -> deque of 최근 접근 event idx (오름차순)
     current_priority = {}
     heap = []
-    L = 0
+    aging = 0
     seq = 0
 
     read_hits = 0
@@ -446,12 +460,12 @@ def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=5
         return len(dq)
 
     def evict_if_needed():
-        nonlocal L
+        nonlocal aging
         if len(cache) >= capacity:
             while heap:
                 h, s, sid = heapq.heappop(heap)
                 if sid in cache and current_priority.get(sid) == h:
-                    L = h
+                    aging = h
                     cache.discard(sid)
                     current_priority.pop(sid, None)
                     break
@@ -459,7 +473,7 @@ def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=5
     def touch(seg_id, idx):
         nonlocal seq
         freq = windowed_freq(seg_id, idx)
-        h = L + freq
+        h = aging + freq
         seq += 1
         current_priority[seg_id] = h
         heapq.heappush(heap, (h, seq, seg_id))
@@ -472,6 +486,15 @@ def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=5
             cache.add(seg_id)
             touch(seg_id, idx)
 
+    def inherit_touch(seg_id, h):
+        # 형제의 우선순위를 그대로 물려받음 (build_and_run_lfu의 inherit_touch와 동일)
+        nonlocal seq
+        evict_if_needed()
+        cache.add(seg_id)
+        seq += 1
+        current_priority[seg_id] = h
+        heapq.heappush(heap, (h, seq, seg_id))
+
     def _register(start, length, idx):
         seg_id, removed_ids, trimmed = live.insert(start, length)
         for rid in removed_ids:
@@ -479,6 +502,14 @@ def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=5
             current_priority.pop(rid, None)
             read_history.pop(rid, None)
         read_history.setdefault(seg_id, deque()).append(idx)  # write로 생성됨 = 첫 접근
+        last_reused_sid = None
+        for sid, l, is_new in trimmed:
+            if is_new:
+                if last_reused_sid is not None and last_reused_sid in cache:
+                    read_history[sid] = deque(read_history.get(last_reused_sid, ()))
+                    inherit_touch(sid, current_priority.get(last_reused_sid, aging))
+            else:
+                last_reused_sid = sid
         cache_touch_insert(seg_id, idx)
 
     def flush_buffer(idx):
@@ -498,24 +529,27 @@ def build_and_run_windowed_lfu(events, capacity, group_size=GROUP_SIZE, window=5
         _register(seg_start, seg_len, idx)
 
     for idx, (ts, lba, size, rw) in enumerate(events):
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            write_buffer.append(page)
+            for page in range(start_page, end_page + 1):
+                write_buffer.append(page)
             if len(write_buffer) >= group_size:
                 flush_buffer(idx)
         else:  # R
-            seg_id = live.find(page)
-            if seg_id is None:
-                continue
-            read_total += 1
-            read_history.setdefault(seg_id, deque()).append(idx)
-            if seg_id in cache:
-                read_hits += 1
-                touch(seg_id, idx)
-            else:
-                evict_if_needed()
-                cache.add(seg_id)
-                touch(seg_id, idx)
+            for page in range(start_page, end_page + 1):
+                seg_id = live.find(page)
+                if seg_id is None:
+                    continue
+                read_total += 1
+                read_history.setdefault(seg_id, deque()).append(idx)
+                if seg_id in cache:
+                    read_hits += 1
+                    touch(seg_id, idx)
+                else:
+                    evict_if_needed()
+                    cache.add(seg_id)
+                    touch(seg_id, idx)
 
     flush_buffer(len(events))
     return read_hits, read_total
@@ -657,7 +691,7 @@ def build_and_run_freq_stability(events, capacity, group_size=GROUP_SIZE):
     "곧 다시 무효화될 운명"이라 캐시에 오래 남겨둘 가치가 낮다. 이 신호는
     freq/length와 달리 아직 검증해보지 않은, 학습된 인덱스 고유의 특성이다.
 
-    H(x) = L + freq(x) / (1 + avg_write_count(x))
+    H(x) = aging + freq(x) / (1 + avg_write_count(x))
     - freq(x): read로 맞은 횟수 (build_and_run_lfu와 동일하게 집계)
     - avg_write_count(x): 세그먼트가 커버하는 페이지들이 지금까지 write된
       횟수의 평균 (페이지별 누적 write 카운터 page_write_count 기반)
@@ -671,19 +705,19 @@ def build_and_run_freq_stability(events, capacity, group_size=GROUP_SIZE):
     id_to_stability = {}  # seg_id -> avg_write_count(그 시점 기준)
     current_priority = {}
     heap = []
-    L = 0
+    aging = 0
     seq = 0
 
     read_hits = 0
     read_total = 0
 
     def evict_if_needed():
-        nonlocal L
+        nonlocal aging
         if len(cache) >= capacity:
             while heap:
                 h, s, sid = heapq.heappop(heap)
                 if sid in cache and current_priority.get(sid) == h:
-                    L = h
+                    aging = h
                     cache.discard(sid)
                     current_priority.pop(sid, None)
                     break
@@ -692,7 +726,7 @@ def build_and_run_freq_stability(events, capacity, group_size=GROUP_SIZE):
         nonlocal seq
         freq = id_to_freq.get(seg_id, 0)
         stability = id_to_stability.get(seg_id, 0)
-        h = L + freq / (1 + stability)
+        h = aging + freq / (1 + stability)
         seq += 1
         current_priority[seg_id] = h
         heapq.heappush(heap, (h, seq, seg_id))
@@ -705,6 +739,15 @@ def build_and_run_freq_stability(events, capacity, group_size=GROUP_SIZE):
             cache.add(seg_id)
             touch(seg_id)
 
+    def inherit_touch(seg_id, h):
+        # 형제의 우선순위를 그대로 물려받음 (build_and_run_lfu의 inherit_touch와 동일)
+        nonlocal seq
+        evict_if_needed()
+        cache.add(seg_id)
+        seq += 1
+        current_priority[seg_id] = h
+        heapq.heappush(heap, (h, seq, seg_id))
+
     def _register(start, length):
         seg_id, removed_ids, trimmed = live.insert(start, length)
         for rid in removed_ids:
@@ -715,6 +758,15 @@ def build_and_run_freq_stability(events, capacity, group_size=GROUP_SIZE):
         total_wc = sum(page_write_count.get(p, 0) for p in range(start, start + length + 1))
         id_to_stability[seg_id] = total_wc / (length + 1)
         id_to_freq[seg_id] = 1
+        last_reused_sid = None
+        for sid, l, is_new in trimmed:
+            if is_new:
+                if last_reused_sid is not None and last_reused_sid in cache:
+                    id_to_freq[sid] = id_to_freq.get(last_reused_sid, 0)
+                    id_to_stability[sid] = id_to_stability.get(last_reused_sid, 0)
+                    inherit_touch(sid, current_priority.get(last_reused_sid, aging))
+            else:
+                last_reused_sid = sid
         cache_touch_insert(seg_id)
 
     def flush_buffer():
@@ -734,25 +786,28 @@ def build_and_run_freq_stability(events, capacity, group_size=GROUP_SIZE):
         _register(seg_start, seg_len)
 
     for ts, lba, size, rw in events:
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            page_write_count[page] = page_write_count.get(page, 0) + 1
-            write_buffer.append(page)
+            for page in range(start_page, end_page + 1):
+                page_write_count[page] = page_write_count.get(page, 0) + 1
+                write_buffer.append(page)
             if len(write_buffer) >= group_size:
                 flush_buffer()
         else:  # R
-            seg_id = live.find(page)
-            if seg_id is None:
-                continue
-            read_total += 1
-            id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
-            if seg_id in cache:
-                read_hits += 1
-                touch(seg_id)
-            else:
-                evict_if_needed()
-                cache.add(seg_id)
-                touch(seg_id)
+            for page in range(start_page, end_page + 1):
+                seg_id = live.find(page)
+                if seg_id is None:
+                    continue
+                read_total += 1
+                id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
+                if seg_id in cache:
+                    read_hits += 1
+                    touch(seg_id)
+                else:
+                    evict_if_needed()
+                    cache.add(seg_id)
+                    touch(seg_id)
 
     flush_buffer()
     return read_hits, read_total
@@ -766,14 +821,14 @@ def build_and_run_freq_length(events, capacity, group_size=GROUP_SIZE):
     한해서만 약한 신호가 있었고(-0.2 안팎), freq(지금까지 read로 적중된 횟수)가
     가장 강하고 일관된 신호였음(~-0.3). 이를 결합해서 우선순위를 매김:
 
-        H(x) = L + freq(x) * (length(x) + 1)
+        H(x) = aging + freq(x) * (length(x) + 1)
 
     - freq(x): 세그먼트가 만들어진 시점(write)에 1로 시작, read로 맞을 때마다 +1
                (일반 LFU와 달리 "얼마나 자주 쓰이는가"를 그대로 반영)
     - length(x): 이 세그먼트가 커버하는 페이지 수. 페이지 캐시에는 없는 개념으로,
                세그먼트가 길수록 "그 범위 안 어느 페이지가 읽혀도 hit"이라 통계적으로
                재사용 확률이 높다는 상관관계 분석 결과를 반영(길수록 가중치 ↑)
-    - L: eviction마다 그 시점 H값으로 끌어올리는 aging 플로어(GreedyDual-Size/
+    - aging: eviction마다 그 시점 H값으로 끌어올리는 aging 플로어(GreedyDual-Size/
          LFU-DA의 표준 기법). 이게 없으면 "예전에 반짝 자주 쓰였던" 세그먼트가
          그 뒤로 전혀 안 쓰여도 freq가 높다는 이유만으로 영원히 안 쫓겨나는
          cache pollution 문제가 생김.
@@ -787,30 +842,37 @@ def build_and_run_freq_length(events, capacity, group_size=GROUP_SIZE):
     cache = set()
     id_to_length = {}
     id_to_freq = {}
+    id_to_base = {}        # seg_id -> 마지막 touch 시점의 aging
     current_priority = {}  # seg_id -> 현재 유효한 H값 (lazy deletion 판별용)
     heap = []               # (H, seq, seg_id)
-    L = 0
+    aging = 0
     seq = 0
 
     read_hits = 0
     read_total = 0
 
     def evict_if_needed():
-        nonlocal L
+        nonlocal aging
         if len(cache) >= capacity:
             while heap:
                 h, s, sid = heapq.heappop(heap)
                 if sid in cache and current_priority.get(sid) == h:
-                    L = h
+                    aging = max(aging, h)  # trim으로 h가 aging보다 낮아질 수 있으므로 aging이 내려가지 않게 함
                     cache.discard(sid)
                     current_priority.pop(sid, None)
                     break
 
     def touch(seg_id):
+        id_to_base[seg_id] = aging
+        reprioritize(seg_id)
+
+    def reprioritize(seg_id):
+        # 마지막 touch 시점의 aging을 유지한 채 현재 길이로 H를 다시 계산.
+        # trim은 read가 아니므로, 현재 aging을 쓰면 방금 접근한 것처럼 부당하게 유리해짐.
         nonlocal seq
         length = id_to_length.get(seg_id, 0)
         freq = id_to_freq.get(seg_id, 0)
-        h = L + freq * (length + 1)
+        h = id_to_base.get(seg_id, aging) + freq * (length + 1)
         seq += 1
         current_priority[seg_id] = h
         heapq.heappush(heap, (h, seq, seg_id))
@@ -830,12 +892,24 @@ def build_and_run_freq_length(events, capacity, group_size=GROUP_SIZE):
             current_priority.pop(rid, None)
             id_to_length.pop(rid, None)
             id_to_freq.pop(rid, None)
+            id_to_base.pop(rid, None)
         id_to_length[seg_id] = length
         id_to_freq[seg_id] = 1  # 방금 write로 만들어짐 = 첫 사용으로 취급
-        for sid, l, _is_new in trimmed:
+        last_reused_sid = None
+        for sid, l, is_new in trimmed:
             id_to_length[sid] = l
-            if sid in cache:
-                touch(sid)  # 길이가 바뀌었으니 우선순위 갱신(freq는 유지)
+            if is_new:
+                # 형제가 캐시에 있으면 freq와 마지막 touch 시점을 물려받아 함께 유지
+                if last_reused_sid is not None and last_reused_sid in cache:
+                    id_to_freq[sid] = id_to_freq.get(last_reused_sid, 0)
+                    id_to_base[sid] = id_to_base.get(last_reused_sid, aging)
+                    evict_if_needed()
+                    cache.add(sid)
+                    reprioritize(sid)
+            else:
+                last_reused_sid = sid
+                if sid in cache:
+                    reprioritize(sid)  # 길이가 바뀌었으니 우선순위 갱신(freq는 유지)
         cache_touch_insert(seg_id)
 
     def flush_buffer():
@@ -855,24 +929,27 @@ def build_and_run_freq_length(events, capacity, group_size=GROUP_SIZE):
         _register(seg_start, seg_len)
 
     for ts, lba, size, rw in events:
-        page = lba // PAGE_SECTORS
+        start_page = lba // PAGE_SECTORS
+        end_page = (lba + max(size, 1) - 1) // PAGE_SECTORS
         if rw == "W":
-            write_buffer.append(page)
+            for page in range(start_page, end_page + 1):
+                write_buffer.append(page)
             if len(write_buffer) >= group_size:
                 flush_buffer()
         else:  # R
-            seg_id = live.find(page)
-            if seg_id is None:
-                continue
-            read_total += 1
-            id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
-            if seg_id in cache:
-                read_hits += 1
-                touch(seg_id)
-            else:
-                evict_if_needed()
-                cache.add(seg_id)
-                touch(seg_id)
+            for page in range(start_page, end_page + 1):
+                seg_id = live.find(page)
+                if seg_id is None:
+                    continue
+                read_total += 1
+                id_to_freq[seg_id] = id_to_freq.get(seg_id, 0) + 1
+                if seg_id in cache:
+                    read_hits += 1
+                    touch(seg_id)
+                else:
+                    evict_if_needed()
+                    cache.add(seg_id)
+                    touch(seg_id)
 
     flush_buffer()
     return read_hits, read_total
